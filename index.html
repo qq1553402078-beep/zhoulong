@@ -3,7 +3,7 @@
 <script>
 /* 部署自愈：版本变化时清掉旧 SW 缓存并重载，确保所有人看到最新（尤其手机 PWA） */
 (function(){
- var V='47';
+ var V='48';
  try{
   if(sessionStorage.getItem('__bv')===V)return;
   sessionStorage.setItem('__bv',V);
@@ -76,7 +76,7 @@ body:has(.people-page){background:#071326;color:#edf4ff}body:has(.people-page) h
 @media(max-width:760px){header,body:has(.schedule-page) header{padding:12px 4%;gap:8px}header nav{width:100%;overflow-x:auto;padding-bottom:4px}header nav button{flex:none;white-space:nowrap}.schedule-page{padding:14px 4%}.schedule-hero{padding:17px;border-radius:14px}.schedule-hero h1{font-size:30px}.schedule-hero time{font-size:17px}.schedule-page .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}.schedule-page .card{padding:9px 10px}.schedule-page .card b{font-size:21px;margin-top:3px}.schedule-tools{gap:7px;margin:10px 0}.schedule-tools .search{min-width:100%;order:2}.mobile-schedule,.mobile-edit-toggle{display:block}.schedule-page .worksheet.edit-grid{display:none}.schedule-page.mobile-editing .worksheet.edit-grid{display:block}.schedule-page.mobile-editing .mobile-schedule{display:none}.mobile-editing .edit-grid table{min-width:900px}.schedule-page .capture{overflow:auto}.schedule-page .capture table{min-width:640px}}
 </style><style>.schedule-dates,.date-options{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px}.schedule-dates{margin:0 0 18px}.date-options{margin-top:8px}.schedule-dates button,.schedule-dates summary{padding:9px 12px;border:1px solid #554362;border-radius:8px;background:#211c29;color:#efe7fa}.schedule-dates summary{cursor:pointer}.schedule-dates button[aria-pressed="true"]{outline:2px solid #d4b3ff;outline-offset:1px}.schedule-dates .date-today button{background:#d8c0ff;color:#21152e;border-color:#d8c0ff}</style>
 <link rel="stylesheet" href="./studio-theme.css?v=v3">
-<link rel="stylesheet" href="./studio-editorial.css?v=v15">
+<link rel="stylesheet" href="./studio-editorial.css?v=v16">
 <link rel="stylesheet" href="./task-center.css?v=tc-6">
 <style id="innovation-fold">
 /* 折叠态：把标记为「空值」的类型项/列隐藏 */
@@ -1603,7 +1603,7 @@ function restView(message=''){
  const rawDates=[];
  for(let date=start;date<end;date=plusDay(date,1))rawDates.push(date);
  const todayStr=today(), yestStr=plusDay(todayStr,-1), tmrStr=plusDay(todayStr,1);
- const priorityDates=[todayStr,yestStr,tmrStr].filter(d=>rawDates.includes(d));
+ const priorityDates=[yestStr,todayStr,tmrStr].filter(d=>rawDates.includes(d));
  const dates=[...priorityDates,...rawDates.filter(d=>!priorityDates.includes(d))];
  const quickCard=(d,tag,cls)=>{
   const list=visibleRestStaff();
@@ -1611,21 +1611,21 @@ function restView(message=''){
   const work=list.filter(p=>isWorkShift(values[d]?.[p.name])).map(p=>p.name);
   return '<article class="rest-quick-card '+cls+'"><header><strong>'+tag+' · '+d.slice(5)+'</strong><small>上班 '+work.length+' 人 · 休息 '+off.length+' 人</small></header><p>休息：'+(off.length?esc(off.join('、')):'全员在岗 / 暂无休息')+'</p></article>';
  };
- const quickStrip='<div class="rest-quick-strip">'+quickCard(todayStr,'今天','is-today')+quickCard(yestStr,'昨天','is-near')+quickCard(tmrStr,'明天','is-near')+'</div>';
+ const quickStrip='<div class="rest-quick-strip">'+quickCard(yestStr,'昨天','is-yest')+quickCard(todayStr,'今天','is-today')+quickCard(tmrStr,'明天','is-tmr')+'</div>';
  const conflicts=tasks.filter(t=>t.date>=start&&t.date<end&&t.date>=plusDay(restDateFocus,-1)&&t.date<=plusDay(restDateFocus,7)&&[...roles,'handModel'].some(k=>members(t[k]).some(n=>resting(values,t.date,n))));
  main.innerHTML='<section class="simple-hero hero-art-bg"><div class="eyebrow">ROSTER / 出勤与调休</div><h1>'+esc(settings.restTitle)+'</h1><p>按日期查看和安排人员出勤。休息和公休均会限制当天任务排班。同岗同日两人或以上休息时需要确认。</p></section>'+quickStrip+restFilterBar()+
  '<div class="bar"><button id="prevRest">上个月</button><label>查看月份<input id="restViewMonth" type="month" value="'+period+'"></label><label>查看日期<input id="pickRest" type="date" value="'+restDateFocus+'"></label><button id="nextRest">下个月</button><button id="undoRest"'+(lastRestChange.length?'':' disabled')+'>撤销上一步</button><span class="spacer"></span><label>导入排班文件<input id="restFile" type="file" accept=".xls,.xlsx,.csv,.tsv"></label></div>'+
- '<p class="rest-scroll-hint">「今天」置顶在最前，「昨天」「明天」紧随其后；左右滑动可查看本月其余日期。</p>'+
+ '<p class="rest-scroll-hint">前 3 列固定按「昨天 → 今天 → 明天」排列，左右滑动可查看本月其余日期。</p>'+
  '<div class="panel rest-scroll" tabindex="0" role="region" aria-label="可横向滑动的休息表" data-focus="'+restDateFocus+'"><table class="rest-grid"><thead><tr><th>姓名</th><th>岗位</th>'+dates.map(d=>{
-  const isToday=d===todayStr, isNear=d===yestStr||d===tmrStr, selected=d===restDateFocus;
-  const colCls=[isToday?'rest-col-today':(isNear?'rest-col-near':''),selected?'rest-date-focus':''].filter(Boolean).join(' ');
-  const badge=isToday?' <small>今天</small>':(d===yestStr?' <small>昨天</small>':(d===tmrStr?' <small>明天</small>':(selected?' <small>所选</small>':'')));
+  const isToday=d===todayStr, isYest=d===yestStr, isTmr=d===tmrStr, selected=d===restDateFocus;
+  const colCls=[isToday?'rest-col-today':(isYest?'rest-col-yest':(isTmr?'rest-col-tmr':'')),selected?'rest-date-focus':''].filter(Boolean).join(' ');
+  const badge=isToday?' <small>今天</small>':(isYest?' <small>昨天</small>':(isTmr?' <small>明天</small>':(selected?' <small>所选</small>':'')));
   return '<th scope="col" data-date-heading="'+d+'"'+(colCls?' class="'+colCls+'"':'')+'>'+d.slice(5)+' 周'+'日一二三四五六'[new Date(d+'T00:00:00Z').getUTCDay()]+badge+'</th>';
  }).join('')+'</tr></thead><tbody>'+
  visibleRestStaff().map(p=>'<tr'+restRowClass(p.role)+'><td>'+esc(p.name)+'</td><td>'+esc(restRoleLabel(p.role))+'</td>'+dates.map(d=>{
   const shift=values[d]?.[p.name]||'未安排';
-  const isToday=d===todayStr, isNear=d===yestStr||d===tmrStr, selected=d===restDateFocus;
-  const colCls=[isToday?'rest-col-today':(isNear?'rest-col-near':''),selected?'rest-date-focus':''].filter(Boolean).join(' ');
+  const isToday=d===todayStr, isYest=d===yestStr, isTmr=d===tmrStr, selected=d===restDateFocus;
+  const colCls=[isToday?'rest-col-today':(isYest?'rest-col-yest':(isTmr?'rest-col-tmr':'')),selected?'rest-date-focus':''].filter(Boolean).join(' ');
   return '<td data-shift="'+esc(shift)+'"'+(colCls?' class="'+colCls+'"':'')+'><select aria-label="'+esc(p.name+' '+d)+'" data-rest-date="'+d+'" data-rest-name="'+esc(p.name)+'">'+['未安排','上班','加班','休','公休'].map(value=>'<option value="'+value+'" '+(value===shift?'selected':'')+'>'+(value==='休'?'休息':value)+'</option>').join('')+'</select></td>';
  }).join('')+'</tr>').join('')+'</tbody></table></div>'+
  '<p role="status">'+esc(message)+'</p>'+(conflicts.length?'<p>前一天至所选日后七天内已有 '+conflicts.length+' 条任务安排了休息人员，请到工作安排调整。'+conflicts.slice(0,5).map(t=>esc(t.date+' '+t.title)).join('、')+'</p>':'')+

@@ -645,10 +645,10 @@ main .report tbody tr:nth-child(even) {
   color: #e8c58e;
 }
 
-/* 休息表：今天最显眼置前，昨天与明天次显眼紧随 */
+/* 休息表：昨天 → 今天 → 明天，三天各自鲜明色彩展示 */
 .rest-quick-strip {
   display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr;
+  grid-template-columns: 1fr 1.35fr 1fr;
   gap: 12px;
   margin: 12px 0 16px;
 }
@@ -656,16 +656,20 @@ main .report tbody tr:nth-child(even) {
   padding: 14px 16px;
   border-radius: 14px;
   background: rgba(19, 19, 27, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.rest-quick-card.is-yest {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(30, 58, 138, 0.18));
+  border: 1px solid rgba(56, 189, 248, 0.45);
 }
 .rest-quick-card.is-today {
-  background: linear-gradient(135deg, rgba(196, 181, 253, 0.16), rgba(232, 197, 142, 0.12));
-  border: 1.5px solid rgba(232, 197, 142, 0.6);
-  box-shadow: 0 10px 28px rgba(232, 197, 142, 0.12);
+  background: linear-gradient(135deg, rgba(245, 190, 65, 0.24), rgba(232, 130, 65, 0.16));
+  border: 2px solid rgba(245, 190, 65, 0.85);
+  box-shadow: 0 10px 30px rgba(245, 190, 65, 0.18);
 }
-.rest-quick-card.is-near {
-  background: rgba(25, 25, 36, 0.84);
-  border-color: rgba(196, 181, 253, 0.25);
+.rest-quick-card.is-tmr {
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.18), rgba(109, 40, 217, 0.16));
+  border: 1px solid rgba(167, 139, 250, 0.5);
 }
 .rest-quick-card header {
   position: static !important;
@@ -685,13 +689,12 @@ main .report tbody tr:nth-child(even) {
   font-size: 15px;
   color: #fff;
 }
-.rest-quick-card.is-today strong {
-  color: #f4d6a4;
-  font-size: 16px;
-}
+.rest-quick-card.is-yest strong { color: #7dd3fc; }
+.rest-quick-card.is-today strong { color: #fde68a; font-size: 16px; }
+.rest-quick-card.is-tmr strong { color: #d8b4fe; }
 .rest-quick-card small {
   font-size: 12px;
-  color: #a9a5bc;
+  color: #e4e1f0;
   max-width: none !important;
   overflow: visible !important;
   white-space: nowrap;
@@ -700,25 +703,40 @@ main .report tbody tr:nth-child(even) {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: #d6d3e5;
+  color: #e2e0ee;
 }
-.rest-grid th.rest-col-today,
-.rest-grid td.rest-col-today {
-  background: rgba(232, 197, 142, 0.14) !important;
-  box-shadow: inset 2px 0 0 #e8c58e, inset -2px 0 0 #e8c58e;
+.rest-grid th.rest-col-yest {
+  background: rgba(56, 189, 248, 0.24) !important;
+  color: #bae6fd !important;
+  box-shadow: inset 2px 0 0 #38bdf8, inset -2px 0 0 #38bdf8;
+}
+.rest-grid td.rest-col-yest {
+  box-shadow: inset 2px 0 0 rgba(56, 189, 248, 0.75), inset -2px 0 0 rgba(56, 189, 248, 0.75);
 }
 .rest-grid th.rest-col-today {
-  color: #ffe2b0 !important;
+  background: rgba(245, 190, 65, 0.34) !important;
+  color: #fef08a !important;
   font-weight: 800;
+  box-shadow: inset 2px 0 0 #f5be41, inset -2px 0 0 #f5be41;
 }
-.rest-grid th.rest-col-near,
-.rest-grid td.rest-col-near {
-  background: rgba(196, 181, 253, 0.08) !important;
-  box-shadow: inset 1px 0 0 rgba(196, 181, 253, 0.35), inset -1px 0 0 rgba(196, 181, 253, 0.35);
+.rest-grid td.rest-col-today {
+  box-shadow: inset 2px 0 0 #f5be41, inset -2px 0 0 #f5be41;
 }
-.rest-grid th.rest-col-near {
-  color: #dfd5ff !important;
+.rest-grid th.rest-col-tmr {
+  background: rgba(167, 139, 250, 0.26) !important;
+  color: #e9d5ff !important;
+  box-shadow: inset 2px 0 0 #a78bfa, inset -2px 0 0 #a78bfa;
 }
+.rest-grid td.rest-col-tmr {
+  box-shadow: inset 2px 0 0 rgba(167, 139, 250, 0.75), inset -2px 0 0 rgba(167, 139, 250, 0.75);
+}
+.rest-grid td[data-shift="上班"] { background: #1e4d38 !important; }
+.rest-grid td[data-shift="加班"] { background: #4f3a18 !important; }
+.rest-grid td[data-shift="休"] { background: #8f2238 !important; }
+.rest-grid td[data-shift="公休"] { background: #6b2957 !important; }
+.rest-grid td.rest-col-today[data-shift="未安排"] { background: rgba(245, 190, 65, 0.12) !important; }
+.rest-grid td.rest-col-yest[data-shift="未安排"] { background: rgba(56, 189, 248, 0.08) !important; }
+.rest-grid td.rest-col-tmr[data-shift="未安排"] { background: rgba(167, 139, 250, 0.08) !important; }
 @media (max-width: 760px) {
   .rest-quick-strip {
     grid-template-columns: 1fr;
