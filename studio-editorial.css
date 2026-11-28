@@ -133,3 +133,509 @@ body:has(.studio-cover) header{background:#000!important}
 .studio-cover .cover-actions button{min-height:44px;border-radius:3px}
 .studio-cover #openPeople{border:1px solid #444;color:#eee;background:transparent}
 .studio-cover #openPeople:hover{border-color:#aaa}
+
+/* ==========================================================================
+   Obsidian Editorial Upgrade — 暗夜摄影画廊风（年轻、克制、高级、有呼吸感）
+   ========================================================================== */
+:root {
+  --canvas: #09090d;
+  --surface: rgba(20, 20, 28, 0.78);
+  --raised: rgba(28, 28, 38, 0.88);
+  --line: rgba(255, 255, 255, 0.085);
+  --text: #f4f3f8;
+  --muted: #a19eb2;
+  --accent: #e8c58e;
+  --accent-violet: #c4b5fd;
+  --ink: #12101a;
+}
+
+body,
+body:has(.schedule-page),
+body:has(.people-page),
+body:has(.studio-cover) {
+  background:
+    radial-gradient(ellipse 75% 42% at 88% -8%, rgba(167, 139, 250, 0.13), transparent 65%),
+    radial-gradient(ellipse 55% 35% at 8% 12%, rgba(232, 197, 142, 0.07), transparent 60%),
+    #09090d !important;
+  background-attachment: fixed !important;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
+/* 顶部磨砂玻璃导航栏 + 防折行 */
+body header,
+body:has(.schedule-page) header,
+body:has(.people-page) header,
+body:has(.studio-cover) header {
+  background: rgba(11, 11, 16, 0.82) !important;
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+header nav {
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+header nav::-webkit-scrollbar {
+  display: none;
+}
+
+header nav button,
+body:has(.schedule-page) nav button,
+header button {
+  white-space: nowrap !important;
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  min-height: 36px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: #a6a3b8;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+header nav button {
+  background: transparent;
+  border-color: transparent;
+}
+
+header nav button:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f3f8;
+}
+
+body header nav .active,
+body:has(.schedule-page) nav .active,
+body:has(.people-page) nav .active {
+  background: linear-gradient(135deg, rgba(196, 181, 253, 0.18), rgba(232, 197, 142, 0.14)) !important;
+  color: #ffffff !important;
+  border-color: rgba(216, 200, 255, 0.35) !important;
+  box-shadow: 0 4px 16px rgba(167, 139, 250, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* 卡片与面板：极细玻璃描边 + 柔和内高光 */
+main .panel,
+main .card,
+.people-page .management,
+.people-page .team-ring-card,
+.creative-atlas,
+.org-map,
+.delivery-grid {
+  background: rgba(19, 19, 27, 0.78) !important;
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 36px rgba(0, 0, 0, 0.28);
+}
+
+main .card {
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+
+main .card:hover {
+  border-color: rgba(196, 181, 255, 0.28) !important;
+}
+
+main .card b {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #ffffff 30%, #e8c58e 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* 首页 Hero 视觉框升级 */
+.studio-cover {
+  background: radial-gradient(ellipse at 20% 0%, rgba(167, 139, 250, 0.09), transparent 60%), #0b0b10 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48) !important;
+}
+
+.studio-cover .cover-actions .primary,
+main .primary,
+.schedule-page .primary,
+.people-page .primary {
+  background: linear-gradient(135deg, #e2d6ff 0%, #f1d8b3 100%) !important;
+  color: #13111c !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(232, 197, 142, 0.22);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.studio-cover .cover-actions .primary:hover,
+main .primary:hover,
+.schedule-page .primary:hover,
+.people-page .primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: 0 10px 26px rgba(232, 197, 142, 0.32);
+}
+
+.workspace-shortcuts button {
+  background: linear-gradient(145deg, rgba(28, 27, 38, 0.9), rgba(17, 17, 24, 0.95)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.workspace-shortcuts button:hover {
+  border-color: rgba(232, 197, 142, 0.42) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 24px rgba(196, 181, 253, 0.12);
+}
+
+/* 按钮与表单输入框质感 */
+main button {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(34, 33, 46, 0.85);
+}
+
+main button:hover {
+  background: rgba(50, 48, 68, 0.95);
+  border-color: rgba(196, 181, 253, 0.35);
+}
+
+main input,
+main select,
+main textarea,
+.people-page input,
+.people-page select,
+.people-page textarea {
+  background: rgba(12, 12, 18, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  padding: 8px 11px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+main :is(input, select, textarea):focus {
+  border-color: rgba(196, 181, 253, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(196, 181, 253, 0.15);
+  outline: none;
+}
+
+/* 人效看板表单宽度优化，防止 placeholder 截断 */
+.people-page .daily-output input[type="number"] {
+  min-width: 190px;
+  max-width: 240px;
+}
+
+/* 休息表首列固定不穿透、不裁切 */
+.rest-grid td:first-child,
+.rest-grid th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: #14141d !important;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.45), 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* 表格表头与行 */
+main th {
+  background: rgba(30, 29, 42, 0.92) !important;
+  color: #dcd8ec !important;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+main .report tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
+/* 各页 Hero 头统一黑曜石画廊质感 */
+.schedule-hero,
+.people-page .dashboard-title,
+.tc-hero {
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(196, 181, 253, 0.12), transparent 55%),
+    linear-gradient(125deg, rgba(18, 18, 26, 0.95), rgba(12, 12, 18, 0.92)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 20px !important;
+  padding: clamp(20px, 3vw, 32px) !important;
+}
+
+.people-page .dashboard-title:after {
+  border-color: rgba(232, 197, 142, 0.28) !important;
+  box-shadow: inset 0 0 0 14px rgba(15, 15, 22, 0.9), inset 0 0 0 15px rgba(196, 181, 253, 0.25) !important;
+}
+
+/* 移动端与中窄屏导航适配 */
+@media (max-width: 1200px) {
+  body header,
+  body:has(.schedule-page) header,
+  body:has(.people-page) header,
+  body:has(.studio-cover) header {
+    gap: 8px;
+    padding-inline: 2%;
+  }
+  header nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 2px;
+  }
+  header nav button,
+  body:has(.schedule-page) nav button {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  header [role="status"],
+  header small {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 760px) {
+  body header,
+  body:has(.schedule-page) header,
+  body:has(.people-page) header,
+  body:has(.studio-cover) header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 4% !important;
+    min-height: 46px !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(11, 11, 16, 0.96) !important;
+  }
+  .access-bar {
+    padding: 6px 10px !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+  }
+  .access-bar button {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  .site-brand {
+    padding: 0 !important;
+  }
+  header nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8500;
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(11, 11, 16, 0.94);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+    scrollbar-width: none;
+  }
+  header nav::-webkit-scrollbar {
+    display: none;
+  }
+  header nav button,
+  body:has(.schedule-page) nav button {
+    flex: 0 0 auto;
+    padding: 8px 11px !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
+    border-radius: 999px !important;
+  }
+  main,
+  .people-page,
+  .schedule-page {
+    padding-bottom: 120px !important;
+  }
+  .site-footer {
+    padding-bottom: 80px !important;
+    padding-right: 4% !important;
+  }
+}
+
+/* 我的今日速览卡片 + 修片师快捷录入按钮 */
+.my-today-card {
+  margin: 16px 0 6px;
+  padding: 18px 22px;
+  background: linear-gradient(135deg, rgba(28, 26, 40, 0.88), rgba(17, 17, 25, 0.94));
+  border: 1px solid rgba(196, 181, 253, 0.25);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+.my-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.my-today-head h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.my-today-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.my-today-stats span {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+  color: #b7b3c8;
+}
+.my-today-stats b {
+  color: #e8c58e;
+  font-variant-numeric: tabular-nums;
+}
+.my-today-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.my-today-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+.my-today-list em {
+  font-style: normal;
+  color: #c4b5fd;
+  font-weight: 600;
+}
+.my-today-empty {
+  color: #8f8ba2;
+  justify-content: center !important;
+}
+.quick-shot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.quick-shot-pills button {
+  padding: 4px 10px !important;
+  min-height: 28px !important;
+  font-size: 12px !important;
+  border-radius: 999px !important;
+  background: rgba(196, 181, 253, 0.14) !important;
+  border: 1px solid rgba(196, 181, 253, 0.3) !important;
+  color: #e6dcff !important;
+}
+.quick-shot-pills button:hover:not(:disabled) {
+  background: rgba(196, 181, 253, 0.28) !important;
+}
+
+/* 每日任务填报工具栏与进度排版 */
+.daily-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.daily-toolbar .daily-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  margin: 0;
+}
+.daily-toolbar .daily-date span {
+  white-space: nowrap;
+}
+.daily-toolbar .daily-date input,
+.daily-toolbar .daily-date select {
+  width: auto;
+  min-width: 130px;
+}
+.daily-quick-days {
+  display: inline-flex;
+  gap: 6px;
+}
+.daily-quick-days button {
+  padding: 6px 12px;
+  min-height: 34px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.daily-quick-days button.active {
+  background: rgba(196, 181, 253, 0.22);
+  border-color: rgba(196, 181, 253, 0.45);
+  color: #fff;
+}
+.daily-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.daily-head-row h3 {
+  margin: 0 0 8px;
+}
+.daily-progress-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.daily-progress-pills span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #b7b3c8;
+}
+.daily-progress-pills .is-done b {
+  color: #7ee0b0;
+}
+.daily-progress-pills .is-pending b {
+  color: #e8c58e;
+}
+.daily-option-fold {
+  margin: 0;
+}
+.daily-option-fold > summary {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: #b8b3cc;
+  list-style: none;
+}
+.daily-role-tip {
+  font-size: 13px;
+  color: #a19eb2;
+  margin: 0 0 12px;
+}
+.daily-role-tip b {
+  color: #e8c58e;
+}
+
+.site-footer {
+  padding-right: 170px !important;
+}

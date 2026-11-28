@@ -144,15 +144,42 @@
   control.after(status);
 
   let syncing = false;
+  let hasUnsavedChanges = false;
+  const mainEl = document.querySelector('#main');
+  if (mainEl) {
+    mainEl.addEventListener('input', e => {
+      const t = e.target;
+      if (t && t.matches('input:not([type="search"]),textarea,[contenteditable]')) hasUnsavedChanges = true;
+    }, true);
+    mainEl.addEventListener('change', e => {
+      const t = e.target;
+      if (t && t.matches('select,input:not([type="search"]),textarea') && !/Filter|Month|Day|Date|^person$/.test(t.id || '')) {
+        hasUnsavedChanges = true;
+      }
+    }, true);
+    mainEl.addEventListener('submit', () => {
+      hasUnsavedChanges = false;
+      setTimeout(sync, 350);
+    }, true);
+  }
+  window.addEventListener('hashchange', () => { hasUnsavedChanges = false; });
   // 内置团队访问码：无需手动输码，打开即自动同步（localStorage/sessionStorage 已存的值优先）
   const BUILTIN_CODE = '2309c2e405e86590625b870c378fb4a1';
   let code = localStorage.getItem(codeKey) || sessionStorage.getItem(codeKey) || BUILTIN_CODE;
   if (code) localStorage.setItem(codeKey, code);
   const request = async (method, body) => {
-    const response = await fetch(endpoint, {
+    const send = useCode => fetch(endpoint, {
       method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000),
-      headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'application/json' }
+      headers: { Authorization: 'Bearer ' + useCode, 'Content-Type': 'application/json' }
     });
+    let response = await send(code);
+    // 本机存过错误访问码（以前手动输错过被记住）会自动回退到内置正确码并纠正本地存储，
+    // 之后所有人都不会再因为本机旧码一直卡在「访问码无效」。
+    if (response.status === 401 && code !== BUILTIN_CODE) {
+      code = BUILTIN_CODE;
+      try { localStorage.setItem(codeKey, code); sessionStorage.setItem(codeKey, code); } catch {}
+      response = await send(code);
+    }
     if (response.status === 401) throw new Error('团队访问码无效');
     // 409(版本冲突) 和 5xx(云端临时故障) 都交给外层重试，不再一次失败就放弃
     if (response.status === 409 || response.status >= 500) return null;
@@ -178,8 +205,8 @@
         if (baseline) {
           for (const index of Object.keys(baseline)) if (!Object.hasOwn(local, index)) merged[index] = null;
         }
-        const editing = document.querySelector('#main')?.contains(document.activeElement)
-          && document.activeElement.matches('input,select,textarea,[contenteditable]');
+        const editing = hasUnsavedChanges || (document.querySelector('#main')?.contains(document.activeElement)
+          && document.activeElement.matches('input,select,textarea,[contenteditable]'));
         if (editing) {
           status.textContent = '正在编辑 · 保存后同步';
           return;
@@ -229,6 +256,6 @@
   };
   window.addEventListener('focus', sync);
   document.addEventListener('visibilitychange', sync);
-  setInterval(sync, 6000);
+  setInterval(sync, 10000);
   sync();
 })();

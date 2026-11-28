@@ -40,44 +40,104 @@
     return fetch(API + path, { headers: headers }).then(r => r.json());
   }
 
-  /* ---------- 登录遮罩 ---------- */
+  /* ---------- 登录遮罩（按岗位点选人名 + 其他访客输入） ---------- */
+  function getStaffGroups() {
+    var fallback = {
+      '管理': ['阿龙'],
+      '基础摄影': ['曹傲宇', '陈丽娜', '游苗'],
+      '创新组': ['杨建勋', '勾应颖', '刘意', '张智'],
+      '摄影助理': ['白炳锦', '张亚涛'],
+      '模特': ['夏艺方', '何雨馨', '穆灿', '钱小蝶'],
+      '修片': ['何梓瑜']
+    };
+    var inactive = {};
+    var roster = fallback;
+    try {
+      var raw = JSON.parse(localStorage.getItem('studio-ops-settings-v1') || 'null');
+      if (raw && raw.roster && typeof raw.roster === 'object') {
+        roster = Object.assign({ '管理': ['阿龙'] }, raw.roster);
+      }
+      if (raw && Array.isArray(raw.inactiveStaff)) {
+        raw.inactiveStaff.forEach(function (n) { inactive[n] = true; });
+      }
+    } catch (e) {}
+    return Object.keys(roster).map(function (role) {
+      var label = role === '基础摄影' ? '拍摄组' : role;
+      var names = (roster[role] || []).filter(function (n) { return n && !inactive[n]; });
+      return [label, names];
+    }).filter(function (pair) { return pair[1].length > 0; });
+  }
+
   function showLogin() {
+    var groups = getStaffGroups();
+    var groupsHtml = groups.map(function (pair) {
+      var role = pair[0], names = pair[1];
+      return '<div class="access-group"><span class="access-role">' + esc(role) + '</span><div class="access-pills">' +
+        names.map(function (n) {
+          var active = savedName === n ? ' is-saved' : '';
+          return '<button type="button" class="access-pill' + active + '" data-pick-name="' + esc(n) + '">' + esc(n) + '</button>';
+        }).join('') +
+        '</div></div>';
+    }).join('');
+
     var mask = document.createElement('div');
     mask.id = 'access-mask';
     mask.innerHTML =
-      '<div class="access-card">' +
+      '<div class="access-card access-login-card">' +
       '<div class="access-brand">◈ CENTRAL STUDIO</div>' +
       '<h2>欢迎进入中台拍摄工作台</h2>' +
-      '<p class="access-sub">请输入你的姓名后进入。你的访问会被记录，修改内容需要申请权限并经管理员批准。</p>' +
-      '<input id="access-name" type="text" maxlength="32" placeholder="请输入你的姓名" autocomplete="name" value="' + esc(savedName) + '">' +
-      '<div id="access-msg" class="access-msg"></div>' +
+      '<p class="access-sub">请点击你的名字直接进入；如不在名单内，请在下方填写姓名（访客默认只读）。</p>' +
+      '<div class="access-groups">' + groupsHtml + '</div>' +
+      '<div class="access-other-label">其他访客 / 手动输入</div>' +
+      '<div class="access-input-row">' +
+      '<input id="access-name" type="text" maxlength="32" placeholder="输入其他姓名" autocomplete="name" value="' + esc(savedName) + '">' +
       '<button id="access-enter" class="access-btn">进入网站</button>' +
+      '</div>' +
+      '<div id="access-msg" class="access-msg"></div>' +
       '<p class="access-tip">首次进入默认为「只读」，如需编辑请在页面顶部申请权限。</p>' +
       '</div>';
     var style = document.createElement('style');
     style.textContent =
-      '#access-mask{position:fixed;inset:0;z-index:99999;background:rgba(6,8,14,.96);display:flex;align-items:center;justify-content:center;padding:20px}' +
-      '.access-card{width:min(460px,100%);background:#15131c;border:1px solid #3a3348;border-radius:16px;padding:34px;box-shadow:0 24px 80px #000}' +
-      '.access-brand{color:#c9b3f5;font-size:13px;letter-spacing:.12em;margin-bottom:18px}' +
-      '.access-card h2{color:#f5f0fa;font-size:22px;margin:0 0 10px}' +
-      '.access-sub{color:#a89fb8;font-size:13px;line-height:1.7;margin:0 0 22px}' +
-      '#access-name{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:9px;border:1px solid #4a4258;background:#0e0c14;color:#fff;font-size:15px;outline:none}' +
-      '#access-name:focus{border-color:#9b7fe0}' +
+      '#access-mask{position:fixed;inset:0;z-index:99999;background:rgba(6,8,14,.94);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '.access-card{width:min(540px,100%);max-height:90vh;overflow:auto;background:#14141c;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:28px;box-shadow:0 24px 80px #000;color:#f4f3f8}' +
+      '.access-brand{color:#e8c58e;font-size:12px;letter-spacing:.14em;margin-bottom:12px}' +
+      '.access-card h2{color:#f5f0fa;font-size:21px;margin:0 0 8px}' +
+      '.access-sub{color:#a19eb2;font-size:13px;line-height:1.65;margin:0 0 18px}' +
+      '.access-groups{display:grid;gap:10px;margin-bottom:16px}' +
+      '.access-group{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:start;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}' +
+      '.access-role{font-size:12px;color:#9d98b3;padding-top:5px;font-weight:600}' +
+      '.access-pills{display:flex;flex-wrap:wrap;gap:6px}' +
+      '.access-pill{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(30,29,42,.9);color:#ece9f6;font-size:13px;cursor:pointer;transition:all .15s}' +
+      '.access-pill:hover{border-color:#c4b5fd;background:rgba(196,181,253,.18);color:#fff;transform:translateY(-1px)}' +
+      '.access-pill.is-saved{border-color:#e8c58e;background:rgba(232,197,142,.18);color:#f7e4c2;font-weight:700}' +
+      '.access-other-label{font-size:12px;color:#8e89a4;margin-bottom:6px}' +
+      '.access-input-row{display:flex;gap:8px;align-items:stretch}' +
+      '#access-name{flex:1;min-width:0;box-sizing:border-box;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#0b0b10;color:#fff;font-size:14px;outline:none}' +
+      '#access-name:focus{border-color:#c4b5fd}' +
       '.access-msg{color:#e8b96b;font-size:12px;min-height:18px;margin-top:8px}' +
-      '.access-btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:9px;background:#8a6fd4;color:#fff;font-size:15px;font-weight:700;cursor:pointer}' +
+      '.access-btn{flex:none;padding:11px 18px;border:0;border-radius:10px;background:linear-gradient(135deg,#e2d6ff 0%,#f1d8b3 100%);color:#13111c;font-size:14px;font-weight:700;cursor:pointer}' +
       '.access-btn:disabled{opacity:.6;cursor:not-allowed}' +
-      '.access-tip{color:#7d748c;font-size:11px;line-height:1.6;margin:18px 0 0;text-align:center}';
+      '.access-tip{color:#7d7892;font-size:11px;line-height:1.6;margin:12px 0 0;text-align:center}' +
+      '@media(max-width:520px){.access-card{padding:20px}.access-group{grid-template-columns:1fr;gap:6px}.access-role{padding-top:0}}';
     document.head.appendChild(style);
     document.body.appendChild(mask);
     var input = document.getElementById('access-name');
     var btn = document.getElementById('access-enter');
     var msg = document.getElementById('access-msg');
-    var submit = function () {
-      var name = (input.value || '').trim();
-      if (!name) { msg.textContent = '请先填写姓名'; return; }
-      btn.disabled = true; msg.textContent = '正在进入…';
+    var submit = function (pickedName) {
+      var name = String(pickedName || input.value || '').trim();
+      if (!name) { msg.textContent = '请先点选或填写你的姓名'; return; }
+      input.value = name;
+      btn.disabled = true;
+      mask.querySelectorAll('.access-pill').forEach(function (p) { p.disabled = true; });
+      msg.textContent = '正在进入…';
       post('/access/visit', { name: name }).then(function (data) {
-        if (!data || !data.name) { msg.textContent = '进入失败，请重试'; btn.disabled = false; return; }
+        if (!data || !data.name) {
+          msg.textContent = '进入失败，请重试';
+          btn.disabled = false;
+          mask.querySelectorAll('.access-pill').forEach(function (p) { p.disabled = false; });
+          return;
+        }
         viewer = { name: data.name, role: data.role, status: data.status };
         try { localStorage.setItem(VIEWER_KEY, JSON.stringify(viewer)); } catch (e) {}
         rememberName(data.name); // 名字写入 localStorage + cookie 双保险
@@ -86,9 +146,28 @@
         addAIButton();
         addAdminLauncher();
         applyMode();
-      }).catch(function () { msg.textContent = '网络异常，请重试'; btn.disabled = false; });
+        try { window.dispatchEvent(new Event('studio-team-refresh')); } catch (e) {}
+      }).catch(function () {
+        if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+          viewer = { name: name, role: 'viewer', status: 'readonly' };
+          try { localStorage.setItem(VIEWER_KEY, JSON.stringify(viewer)); } catch (e) {}
+          rememberName(name);
+          mask.remove();
+          addAIButton();
+          addAdminLauncher();
+          applyMode();
+          try { window.dispatchEvent(new Event('studio-team-refresh')); } catch (e) {}
+          return;
+        }
+        msg.textContent = '网络异常，请重试';
+        btn.disabled = false;
+        mask.querySelectorAll('.access-pill').forEach(function (p) { p.disabled = false; });
+      });
     };
-    btn.onclick = submit;
+    mask.querySelectorAll('[data-pick-name]').forEach(function (pill) {
+      pill.onclick = function () { submit(pill.getAttribute('data-pick-name')); };
+    });
+    btn.onclick = function () { submit(); };
     input.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
     setTimeout(function () { input.focus(); }, 100);
   }
@@ -99,7 +178,7 @@
     if (bar) return bar;
     bar = document.createElement('div');
     bar.className = 'access-bar';
-    bar.style.cssText = 'position:sticky;top:0;z-index:9000;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 16px;background:#1b1726;border-bottom:1px solid #3a3348;color:#e8e0f2;font-size:13px';
+    bar.style.cssText = 'position:sticky;top:0;z-index:9000;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 4%;background:rgba(12,12,18,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.08);color:#ece9f6;font-size:13px';
     var header = document.querySelector('header');
     if (header && header.parentNode) header.parentNode.insertBefore(bar, header);
     else document.body.insertBefore(bar, document.body.firstChild);
@@ -116,8 +195,13 @@
     if (!canEdit()) {
       html += '<button id="access-request" style="padding:6px 12px;border:1px solid #8a6fd4;background:#2a2140;color:#d9c9ff;border-radius:7px;cursor:pointer">申请编辑权限</button>';
     }
+    html += '<button id="admin-launcher" style="padding:6px 12px;border:1px solid #6b4fa0;background:#241f33;color:#d9c9ff;border-radius:7px;cursor:pointer">权限管理</button>';
     html += '<button id="access-switch" style="padding:6px 12px;border:1px solid #4a4258;background:#241f2e;color:#cfc6db;border-radius:7px;cursor:pointer">切换身份</button>';
     bar.innerHTML = html;
+    var adm = document.getElementById('admin-launcher');
+    if (adm) adm.onclick = openAdminModal;
+    var header = document.querySelector('header');
+    if (header) header.style.top = bar.offsetHeight + 'px';
     var req = document.getElementById('access-request');
     if (req) req.onclick = function () {
       req.disabled = true; req.textContent = '提交中…';
@@ -129,17 +213,58 @@
       }).catch(function () { req.disabled = false; req.textContent = '申请编辑权限'; });
     };
     document.getElementById('access-switch').onclick = function () {
-      try { localStorage.removeItem(VIEWER_KEY); } catch (e) {}
-      viewer = null; location.reload();
+      try { localStorage.removeItem(VIEWER_KEY); localStorage.removeItem(NAME_KEY); } catch (e) {}
+      setCookie(NAME_KEY, '', -1);
+      viewer = null;
+      savedName = '';
+      var oldBar = document.querySelector('.access-bar');
+      if (oldBar) oldBar.remove();
+      showLogin();
     };
   }
 
-  /* ---------- 只读模式：禁用所有编辑入口 ---------- */
+  /* ---------- 只读模式：禁用所有编辑入口 + 轻提示 ---------- */
+  function showAccessToast(text) {
+    var toast = document.querySelector('#access-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'access-toast';
+      toast.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(12px);z-index:99000;padding:10px 18px;border-radius:999px;background:rgba(20,20,28,.94);border:1px solid rgba(232,197,142,.42);color:#f4ede0;font-size:13px;box-shadow:0 12px 36px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = text;
+    toast.style.opacity = '1';
+    toast.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(-50%) translateY(12px)';
+    }, 2400);
+  }
   var observer = null;
   function applyMode() {
     renderBar();
     var editable = canEdit();
     document.body.classList.toggle('access-readonly', !editable);
+    if (!document.body._accessReadonlyToastBound) {
+      document.body._accessReadonlyToastBound = true;
+      document.addEventListener('pointerdown', function (e) {
+        if (canEdit()) return;
+        var main = document.querySelector('main');
+        if (!main) return;
+        var x = e.clientX, y = e.clientY;
+        var disabledEls = main.querySelectorAll('button:disabled, input:disabled, select:disabled, textarea:disabled');
+        for (var i = 0; i < disabledEls.length; i++) {
+          var el = disabledEls[i];
+          if (el.closest('#adminUnlockForm')) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            showAccessToast('当前为只读模式，如需编辑请点击顶部「申请编辑权限」');
+            break;
+          }
+        }
+      }, true);
+    }
     if (!observer) {
       observer = new MutationObserver(function () { if (!canEdit()) disableEdits(); });
       observer.observe(document.body, { childList: true, subtree: true });
@@ -148,17 +273,17 @@
   }
   function disableEdits() {
     // 禁用保存/新增/删除/导入等操作按钮，但保留导航、标签切换、申请权限
-    var keep = ['access-request', 'access-switch', 'adminCodeInput', 'adminLogin', 'adminApprove', 'adminReject', 'adminRefreshVisits'];
+    var keep = ['access-request', 'access-switch', 'adminCodeInput', 'adminLogin', 'adminApprove', 'adminReject', 'adminRefreshVisits', 'adminPageCode', 'adminOpenModal'];
     document.querySelectorAll('main button, main input[type=submit]').forEach(function (b) {
-      if (b.closest('.tasks-page')) return; // 任务中心：运营需能下发/管理自己的需求
+      if (b.closest('.tasks-page') || b.closest('#adminUnlockForm')) return; // 任务中心与管理员解锁表单放行
       if (keep.indexOf(b.id) >= 0) return;
       var txt = (b.textContent || '').trim();
       var isNav = b.hasAttribute('data-tab') || b.hasAttribute('data-home-section') || b.hasAttribute('data-report-jump') ||
         b.hasAttribute('data-photo-next') || b.hasAttribute('data-photo-prev') || b.hasAttribute('data-photo') ||
         b.getAttribute('aria-label') === '关闭相册' || b.getAttribute('type') === 'button' && /关闭|下一张|上一张|展开/.test(txt);
       if (isNav) return;
-      // 保存/新增/删除/添加/导入/移除等编辑动作
-      if (/保存|新增|删除|添加|移除|导入|清空|重置|编辑|上传|创建|确认/.test(txt) || b.hasAttribute('data-delete') || b.hasAttribute('data-remove')) {
+      // 保存/新增/删除/添加/导入/移除/快捷加条数等编辑动作
+      if (/保存|新增|删除|添加|移除|导入|清空|重置|编辑|上传|创建|确认|^\+\d+$/.test(txt) || b.hasAttribute('data-delete') || b.hasAttribute('data-remove') || b.hasAttribute('data-add-shot')) {
         b.disabled = true;
         b.style.opacity = '.45';
         b.style.cursor = 'not-allowed';
@@ -166,7 +291,7 @@
     });
     // 禁用表单输入
     document.querySelectorAll('main input, main textarea, main select').forEach(function (el) {
-      if (el.closest('.tasks-page')) return; // 任务中心放行
+      if (el.closest('.tasks-page') || el.closest('#adminUnlockForm')) return; // 任务中心与管理员解锁表单放行
       if (keep.indexOf(el.id) >= 0) return;
       if (el.type === 'search') return; // 搜索允许
       el.disabled = true;
@@ -224,14 +349,22 @@
     btn.id = 'ai-assistant-btn';
     btn.innerHTML = '✨ 中台小秘书';
     btn.setAttribute('aria-label', '打开中台小秘书');
-    btn.style.cssText = 'position:fixed;right:18px;top:108px;z-index:8500;padding:13px 20px;border:2px solid #fff8;border-radius:26px;background:linear-gradient(135deg,#a76bf0,#e05fa8,#5c98f4);background-size:200% auto;color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 30px #000c,0 0 22px #c56bff66;letter-spacing:.02em;animation:secGlow 3s linear infinite';
+    btn.style.cssText = 'position:fixed;right:22px;bottom:82px;z-index:90;padding:11px 16px;border:1px solid #fff8;border-radius:26px;background:linear-gradient(135deg,#a76bf0,#e05fa8,#5c98f4);background-size:200% auto;color:#fff;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px #000a,0 0 18px #c56bff55;letter-spacing:.02em;animation:secGlow 3s linear infinite';
     var st = document.createElement('style');
-    st.textContent = '@keyframes secGlow{0%{background-position:0% center}100%{background-position:200% center}}';
+    st.textContent = '@keyframes secGlow{0%{background-position:0% center}100%{background-position:200% center}}@media(max-width:760px){#ai-assistant-btn{right:112px!important;bottom:62px!important;padding:7px 12px!important;font-size:12px!important}}';
     document.head.appendChild(st);
     btn.onclick = openAI;
     document.body.appendChild(btn);
   }
   function openAI() {
+    var existing = document.querySelector('#ai-box');
+    if (existing) { existing.remove(); return; }
+    var dbPanel = document.querySelector('.db-panel');
+    if (dbPanel && !dbPanel.hidden) {
+      dbPanel.hidden = true;
+      var dbLaunch = document.querySelector('.db-launch');
+      if (dbLaunch) dbLaunch.setAttribute('aria-expanded', 'false');
+    }
     var box = document.createElement('div');
     box.id = 'ai-box';
     box.innerHTML =
@@ -242,7 +375,7 @@
       '<div class="ai-input-row"><label class="ai-upload" title="添加产品图／参考图">＋<input id="ai-file" type="file" accept="image/*" hidden></label><input id="ai-q" placeholder="问我点什么…"><button id="ai-send">发送</button></div>';
     var style = document.createElement('style');
     style.textContent =
-      '#ai-box{position:fixed;right:18px;top:158px;z-index:8001;width:min(420px,calc(100vw - 36px));height:min(580px,calc(100vh - 140px));background:#15131c;border:1px solid #5a456e;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 60px #000c,0 0 30px #a76bf033}' +
+      '#ai-box{position:fixed;right:22px;bottom:136px;z-index:8600;width:min(420px,calc(100vw - 24px));height:min(560px,calc(100vh - 160px));background:#15131c;border:1px solid #5a456e;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 60px #000c,0 0 30px #a76bf033}@media(max-width:600px){#ai-box{right:12px;bottom:122px;height:min(520px,calc(100vh - 140px))}}' +
       '.ai-head{padding:12px 16px;background:linear-gradient(135deg,#3a2450,#242044);color:#f3eaff;font-weight:800}' +
       '.ai-tabs{display:flex;border-bottom:1px solid #3a3348;background:#1b1826}' +
       '.ai-tab{flex:1;padding:10px 4px;background:none;border:0;color:#9b8fb0;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}' +
@@ -262,6 +395,7 @@
       '.ai-input-row input{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #4a4258;background:#0e0c14;color:#fff;outline:none;font-size:13px}' +
       '.ai-input-row button{padding:10px 14px;border:0;border-radius:8px;background:linear-gradient(135deg,#a76bf0,#e05fa8);color:#fff;cursor:pointer;font-weight:700}' +
       '.ai-attach{position:relative;display:inline-block;margin:10px 14px 0;padding:4px;border:1px solid #6b4fa0;border-radius:8px;background:#1d1730;align-self:flex-end;max-width:150px}' +
+      '.ai-attach[hidden]{display:none!important}' +
       '.ai-attach img{max-width:140px;max-height:100px;border-radius:5px;display:block}' +
       '.ai-attach button{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border:0;border-radius:50%;background:#e05fa8;color:#fff;font-size:15px;line-height:22px;cursor:pointer}' +
       '.ai-userimg{max-width:150px;border-radius:6px;display:block;margin-bottom:4px}';
@@ -497,25 +631,29 @@
         rememberName(data.name);
       }
       applyMode();
-    }).catch(function () { applyMode(); });
+    }).catch(function () {
+      if (!viewer && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+        viewer = { name: name, role: 'viewer', status: 'readonly' };
+      }
+      applyMode();
+    });
     // 先用本地缓存的 viewer 立即渲染，避免等待
     if (viewer) applyMode();
     addAIButton();
     addAdminLauncher();
   }
-  // 右下角"管理"悬浮按钮：点击弹出审批面板（不受页面重渲染影响）
   function addAdminLauncher() {
-    if (document.querySelector('#admin-launcher')) return;
-    var btn = document.createElement('button');
-    btn.id = 'admin-launcher';
-    btn.textContent = '管理';
-    btn.style.cssText = 'position:fixed;right:18px;bottom:130px;z-index:8000;padding:9px 14px;border:1px solid #c9b3f5;border-radius:20px;background:#241f33;color:#d9c9ff;font-size:13px;font-weight:700;cursor:pointer';
-    btn.onclick = openAdminModal;
-    document.body.appendChild(btn);
+    // 权限管理按钮已整合进顶部 .access-bar，避免悬浮遮挡正文与聊天发送按钮
   }
   function openAdminModal() {
     var old = document.querySelector('#admin-modal');
     if (old) { old.remove(); return; }
+    if (!document.querySelector('#access-card-style')) {
+      var st = document.createElement('style');
+      st.id = 'access-card-style';
+      st.textContent = '.access-card{width:min(460px,100%);background:#15131c;border:1px solid #3a3348;border-radius:16px;padding:34px;box-shadow:0 24px 80px #000;color:#f5f0fa}';
+      document.head.appendChild(st);
+    }
     var modal = document.createElement('div');
     modal.id = 'admin-modal';
     modal.innerHTML = '<div class="access-card" style="width:min(620px,100%);max-height:82vh;overflow:auto">' +
@@ -526,9 +664,13 @@
       '<input id="adminCodeInput" type="password" placeholder="输入管理员码" style="flex:1;min-width:160px;padding:9px;border-radius:7px;border:1px solid #4a4258;background:#0e0c14;color:#fff">' +
       '<button id="adminLogin" style="padding:9px 16px;border:0;border-radius:7px;background:#8a6fd4;color:#fff;cursor:pointer">解锁</button></div>' +
       '<div id="adminArea" style="display:none"></div></div>';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(6,8,14,.9);display:flex;align-items:center;justify-content:center;padding:20px';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(6,8,14,.85);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px';
     document.body.appendChild(modal);
-    document.getElementById('admin-close').onclick = function () { modal.remove(); };
+    var closeModal = function () { modal.remove(); document.removeEventListener('keydown', onEsc); };
+    var onEsc = function (e) { if (e.key === 'Escape') closeModal(); };
+    document.addEventListener('keydown', onEsc);
+    modal.onclick = function (e) { if (e.target === modal) closeModal(); };
+    document.getElementById('admin-close').onclick = closeModal;
     document.getElementById('adminLogin').onclick = function () {
       var code = (document.getElementById('adminCodeInput').value || '').trim();
       if (!code) { alert('请输入管理员码'); return; }

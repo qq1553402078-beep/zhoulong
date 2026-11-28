@@ -3,7 +3,7 @@
 <script>
 /* 部署自愈：版本变化时清掉旧 SW 缓存并重载，确保所有人看到最新（尤其手机 PWA） */
 (function(){
- var V='35';
+ var V='38';
  try{
   if(sessionStorage.getItem('__bv')===V)return;
   sessionStorage.setItem('__bv',V);
@@ -76,8 +76,8 @@ body:has(.people-page){background:#071326;color:#edf4ff}body:has(.people-page) h
 @media(max-width:760px){header,body:has(.schedule-page) header{padding:12px 4%;gap:8px}header nav{width:100%;overflow-x:auto;padding-bottom:4px}header nav button{flex:none;white-space:nowrap}.schedule-page{padding:14px 4%}.schedule-hero{padding:17px;border-radius:14px}.schedule-hero h1{font-size:30px}.schedule-hero time{font-size:17px}.schedule-page .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}.schedule-page .card{padding:9px 10px}.schedule-page .card b{font-size:21px;margin-top:3px}.schedule-tools{gap:7px;margin:10px 0}.schedule-tools .search{min-width:100%;order:2}.mobile-schedule,.mobile-edit-toggle{display:block}.schedule-page .worksheet.edit-grid{display:none}.schedule-page.mobile-editing .worksheet.edit-grid{display:block}.schedule-page.mobile-editing .mobile-schedule{display:none}.mobile-editing .edit-grid table{min-width:900px}.schedule-page .capture{overflow:auto}.schedule-page .capture table{min-width:640px}}
 </style><style>.schedule-dates,.date-options{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px}.schedule-dates{margin:0 0 18px}.date-options{margin-top:8px}.schedule-dates button,.schedule-dates summary{padding:9px 12px;border:1px solid #554362;border-radius:8px;background:#211c29;color:#efe7fa}.schedule-dates summary{cursor:pointer}.schedule-dates button[aria-pressed="true"]{outline:2px solid #d4b3ff;outline-offset:1px}.schedule-dates .date-today button{background:#d8c0ff;color:#21152e;border-color:#d8c0ff}</style>
 <link rel="stylesheet" href="./studio-theme.css?v=v3">
-<link rel="stylesheet" href="./studio-editorial.css?v=v7">
-<link rel="stylesheet" href="./task-center.css?v=tc-5">
+<link rel="stylesheet" href="./studio-editorial.css?v=v12">
+<link rel="stylesheet" href="./task-center.css?v=tc-6">
 <style id="innovation-fold">
 /* 折叠态：把标记为「空值」的类型项/列隐藏 */
 .fold-wrap.is-folded [data-fold-empty="1"]{display:none!important}
@@ -975,6 +975,25 @@ function render(){
  if(tab==='plan') plan();
  if(tab==='admin') adminUnlocked ? adminView() : adminLoginView();
 }
+function myTodayCard(){
+ let v=null;try{v=JSON.parse(localStorage.getItem('studio-viewer-v1')||'null')}catch{}
+ const myName=v&&v.name?String(v.name).trim():'';
+ if(!myName||!staff.some(p=>p.name===myName))return '';
+ const curDay=today(), tmrDay=plusDay(curDay,1), curMonth=curDay.slice(0,7);
+ const myTasks=tasks.filter(t=>t.date===curDay&&participates(t,myName));
+ const restData=readRest();
+ const tmrShift=restData[tmrDay]?.[myName]||'未安排';
+ const mStart=curMonth+'-01', mEnd=curMonth+'-'+String(new Date(Date.UTC(Number(curMonth.slice(0,4)),Number(curMonth.slice(5)),0)).getUTCDate()).padStart(2,'0');
+ let monthlyData={};try{monthlyData=JSON.parse(localStorage.getItem('studio-ops-monthly-output-v1')||'{}')||{}}catch{}
+ const myMonthTasks=tasks.filter(t=>t.date>=mStart&&t.date<=mEnd&&participates(t,myName));
+ const myMonthActual=monthlyData[curMonth]?.[myName]??myMonthTasks.reduce((s,t)=>s+(Number(t.dailyShotCount??t.actual)||0),0);
+ const taskLines=myTasks.length?myTasks.slice(0,4).map(t=>{
+  const partners=[...new Set([...members(t.lead),...members(t.model),...members(t.assistant),...members(t.retouch)])].filter(n=>n!==myName);
+  return '<li><strong>'+esc(t.product||t.title||'拍摄任务')+'</strong><span>'+(partners.length?'搭档：'+esc(partners.join('、')):'')+' · <em>'+esc(t.status||'待拍摄')+'</em></span></li>';
+ }).join(''):'<li class="my-today-empty">今天暂无安排你的拍摄任务</li>';
+ const reportJump='<button type="button" class="primary" style="padding:6px 12px;font-size:12px" onclick="location.hash=\'#/people\';setTimeout(()=>document.getElementById(\'dailyOutput\')?.scrollIntoView({block:\'start\'}),120)">📝 去填报今日产出 →</button>';
+ return '<section class="my-today-card" aria-label="我的今日速览"><div class="my-today-head"><div><span class="eyebrow">MY STUDIO TODAY</span><h2>👋 你好，'+esc(myName)+'</h2></div><div class="my-today-stats">'+reportJump+'<span>今日任务 <b>'+myTasks.length+'</b> 项</span><span>明日排班 <b>'+esc(tmrShift)+'</b></span><span>本月累计 <b>'+(typeof myMonthActual==='number'?count(myMonthActual):esc(myMonthActual))+'</b> 条</span></div></div><ul class="my-today-list">'+taskLines+'</ul></section>';
+}
 function home(){
  const sections=[['studio-cover','部门首页'],['workspace-shortcuts','工作入口'],['home-products',settings.productsTitle],['service-section',settings.shootingTitle],['delivery-section',settings.deliveryTitle],['org-section',settings.orgTitle],['growth-roadmaps','团队成长路线图'],['team-journal',settings.galleryTitle],['model-portfolio','模特档案']];
  const directory='<details class="home-directory"'+(matchMedia('(min-width:1050px)').matches?' open':'')+'><summary>快捷目录</summary><nav aria-label="首页快捷目录">'+sections.map(([target,label])=>'<button type="button" data-home-section="'+target+'">'+esc(label)+'</button>').join('')+'</nav></details>';
@@ -988,7 +1007,7 @@ function home(){
  const title=(number,label,en)=>'<div class="section-heading"><span class="section-index">'+number+' / '+en+'</span><h2>'+label+'</h2></div>';
  const lens='<svg class="lens-art" viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="144"/><circle cx="160" cy="160" r="113"/><circle cx="160" cy="160" r="70"/><path d="M160 0v43M160 277v43M0 160h43M277 160h43M160 47l98 57v112l-98 57-98-57V104zM160 90l61 35v70l-61 35-61-35v-70z"/><circle cx="160" cy="160" r="4"/></svg>';
  main.innerHTML=directory+'<section class="studio-cover"><div class="cover-heading"><div class="cover-text"><div class="eyebrow">'+esc(settings.brandLine)+' <span>'+esc(settings.brandSubtitle)+'</span></div><h1>'+esc(settings.homeTitle)+'</h1><p>'+esc(settings.intro)+'</p><div class="cover-actions"><button class="primary" id="openSchedule">'+esc(settings.scheduleButton)+' <span aria-hidden="true">↗</span></button><button id="openPeople">'+esc(settings.peopleButton)+' <span aria-hidden="true">→</span></button></div></div><div class="cover-art">'+lens+'<span>FOCUS ON<br>WHAT MATTERS.</span></div></div><figure class="cover-photo"><img src="'+esc(settings.photo||'./infinite-progress-original.jpg')+'" alt="无限进步 · 字标" fetchpriority="high" width="1200" height="675"><figcaption><span>保持热爱，无限进步。</span><span>KEEP CREATING / KEEP EVOLVING</span></figcaption></figure><div class="cover-foot"><span><i></i> 创作从这里开始</span><a href="#services">探索中台 ↓</a></div></section>'+
- '<div class="workspace-shortcuts"><button data-workspace="schedule"><span class="shortcut-icon" aria-hidden="true">▦</span><span><strong>工作安排</strong><small>今天 '+dailyTasks.length+' 项拍摄任务</small></span><span aria-hidden="true">↗</span></button><button data-workspace="people"><span class="shortcut-icon" aria-hidden="true">◔</span><span><strong>人效与产出</strong><small>日 / 周 / 月 · 目标与完成进度</small></span><span aria-hidden="true">↗</span></button><button data-workspace="rest"><span class="shortcut-icon" aria-hidden="true">◷</span><span><strong>出勤与调休</strong><small>今天已排 '+available+' 人上班 · '+off+' 人休息</small></span><span aria-hidden="true">↗</span></button></div>'+
+ '<div class="workspace-shortcuts"><button data-workspace="schedule"><span class="shortcut-icon" aria-hidden="true">▦</span><span><strong>工作安排</strong><small>今天 '+dailyTasks.length+' 项拍摄任务</small></span><span aria-hidden="true">↗</span></button><button data-workspace="people"><span class="shortcut-icon" aria-hidden="true">◔</span><span><strong>人效与产出</strong><small>日 / 周 / 月 · 目标与完成进度</small></span><span aria-hidden="true">↗</span></button><button data-workspace="rest"><span class="shortcut-icon" aria-hidden="true">◷</span><span><strong>出勤与调休</strong><small>今天已排 '+available+' 人上班 · '+off+' 人休息</small></span><span aria-hidden="true">↗</span></button></div>'+myTodayCard()+
  '<section class="home-products">'+title('01',esc(settings.productsTitle),'OUR PRODUCTS')+'<div class="chips">'+products.filter(p=>p!=='其他').map(p=>'<span class="tag">'+esc(p)+'</span>').join('')+'</div></section>'+
  '<section id="services" class="service-section">'+title('02',esc(settings.shootingTitle),'WHAT WE CREATE')+'<p class="art-caption">'+esc(settings.artCaption)+'</p><div class="service-list">'+shooting.map(([name,detail],i)=>'<article class="service-item">'+shootingArt(i)+'<span class="service-number">'+String(i+1).padStart(2,'0')+'</span><h3>'+esc(name)+'</h3><p>'+esc(detail)+'</p><button type="button" class="service-mark" data-service="'+esc(name)+'" aria-label="查看'+esc(name)+'安排">↗</button></article>').join('')+'</div></section>'+
  '<section class="delivery-section">'+title('03',esc(settings.deliveryTitle),'OUR COMMITMENT')+'<p>'+esc(settings.shiftIntro)+'</p><div class="delivery-grid">'+section(settings.normalTitle,settings.normalText)+section(settings.urgentTitle,settings.urgentText)+'</div></section>'+
@@ -1029,7 +1048,7 @@ function modelPortfolio(){
  const profiles=[
   {name:'夏艺方', signature:'Yifang', slug:'xia-yifang', photos:[['湖畔肖像',1280,1535],['画廊肖像',1279,1706],['室内肖像',810,1216]]},
   {name:'张智', signature:'Zhi', slug:'zhang-zhi', photos:[['棚拍肖像', 1267, 1900], ['树影肖像', 1425, 1900], ['夜景肖像', 1426, 1900]]},
-  {name:'何雨馨',signature:'Yuxin',slug:'he-yuxin',photos:[['棚拍肖像', 1133, 1700], ['蓝光肖像', 1275, 1700, 3], ['窗边肖像', 1133, 1700, 2]]}, {name:'慕灿',signature:'Mucan',slug:'mu-can',photos:[['室内肖像', 1280, 1707], ['绿裙肖像', 960, 1280, 4], ['海边肖像', 1280, 1707, 2]]}, {name:'钱小蝶',signature:'Xiaodie',slug:'qian-xiaodie',photos:[['灰色毛衣肖像', 957, 1700, 1], ['草帽肖像', 956, 1700, 2], ['黑裙全身照', 1159, 2000, 5]]}
+  {name:'何雨馨',signature:'Yuxin',slug:'he-yuxin',photos:[['棚拍肖像', 1133, 1700], ['蓝光肖像', 1275, 1700, 3], ['窗边肖像', 1133, 1700, 2]]}, {name:'穆灿',signature:'Mucan',slug:'mu-can',photos:[['室内肖像', 1280, 1707], ['绿裙肖像', 960, 1280, 4], ['海边肖像', 1280, 1707, 2]]}, {name:'钱小蝶',signature:'Xiaodie',slug:'qian-xiaodie',photos:[['灰色毛衣肖像', 957, 1700, 1], ['草帽肖像', 956, 1700, 2], ['黑裙全身照', 1159, 2000, 5]]}
  ];
  return '<section class="model-portfolio" aria-labelledby="model-portfolio-title">'+
   '<div class="model-portfolio-heading"><h2 id="model-portfolio-title">模特档案</h2></div>'+
@@ -1858,11 +1877,18 @@ function people(){
   const actual=monthly[month]?.[p.name]??production(p.name,monthStart,monthEnd);
   return [p.name,p.role,assignmentTotal(assigned),actual,sum(receipts,'times'),accepted,timed.length,pct(onTime,timed.length)];
  });
- main.innerHTML='<section class="dashboard-title"><div class="eyebrow">STUDIO INTELLIGENCE / 人效分析</div><label class="dashboard-month">统计月份<input id="managementMonth" type="month" required value="'+esc(month)+'"></label><h1>'+esc(settings.peopleTitle)+'</h1><nav class="people-nav" aria-label="人效页面目录"><a href="#teamOverview" data-report-jump>团队总览</a><a href="#dailyOutput" data-report-jump>任务与填报</a><a href="#personalOutput" data-report-jump>个人分析</a><a href="#peopleReference" data-report-jump>历史与口径</a></nav></section>'+panel('teamOverview','团队'+teamPeriodLabels[teamPeriod],managementView(outputMonth,outputRows,outputRanges[teamPeriod],daily))+
- '<section class="people-block" aria-label="任务与填报"><h2>任务与填报</h2>'+
+ let curViewer=null;try{curViewer=JSON.parse(localStorage.getItem('studio-viewer-v1')||'null')}catch{}
+ const isAdminViewer=Boolean(adminUnlocked||(curViewer&&(curViewer.role==='admin'||curViewer.name==='阿龙')));
+ const reportSection='<section class="people-block" aria-label="任务与填报"><h2>任务与填报</h2>'+
  panel('dailyOutput','每日拍摄条数 · '+outputDay,dailyOutput(monthStart,monthEnd))+
  panel('monthlyBackfill','月度拍摄条数 · '+esc(month),'<div class="report-meta"><form id="monthlyOutput" class="bar"><label>人员<select name="name">'+monthlyOptions+'</select></label><label>本月总条数<input name="total" type="number" min="0" step="1" placeholder="留空恢复每日汇总"></label><button class="primary">保存月度总数</button></form><span id="monthlyStatus" role="status"></span><p>本月已填写 '+filled.length+' 人 · 未填写 '+unfilled.length+' 人</p><p>填写月度总数后，月报采用该人员的月度总数。留空保存可恢复每日任务汇总。</p></div>',false)+
- '</section><section class="people-block" aria-label="个人分析"><h2>个人分析</h2>'+
+ '</section>';
+ const overviewSection=panel('teamOverview','团队'+teamPeriodLabels[teamPeriod],managementView(outputMonth,outputRows,outputRanges[teamPeriod],daily));
+ const navLinks=isAdminViewer
+  ?'<a href="#teamOverview" data-report-jump>团队总览</a><a href="#dailyOutput" data-report-jump>任务与填报</a><a href="#personalOutput" data-report-jump>个人分析</a><a href="#peopleReference" data-report-jump>历史与口径</a>'
+  :'<a href="#dailyOutput" data-report-jump>任务与填报</a><a href="#teamOverview" data-report-jump>团队总览</a><a href="#personalOutput" data-report-jump>个人分析</a><a href="#peopleReference" data-report-jump>历史与口径</a>';
+ main.innerHTML='<section class="dashboard-title"><div class="eyebrow">STUDIO INTELLIGENCE / 人效分析</div><label class="dashboard-month">统计月份<input id="managementMonth" type="month" required value="'+esc(month)+'"></label><h1>'+esc(settings.peopleTitle)+'</h1><nav class="people-nav" aria-label="人效页面目录">'+navLinks+'</nav></section>'+
+ (isAdminViewer?(overviewSection+reportSection):(reportSection+overviewSection))+'<section class="people-block" aria-label="个人分析"><h2>个人分析</h2>'+
  panel('personalOutput','个人产出总览','<div class="report-meta"><div class="bar"><span>填报日期 '+esc(outputDay)+'</span><a href="#dailyOutput" data-report-jump>填写当天产出</a><a href="#monthlyBackfill" data-report-jump>填写月度条数</a></div><p>'+esc(outputDay)+' 当日 · '+weekStart+' 至 '+weekEnd+' 本周 · '+outputMonth+' 本月</p></div><div id="outputChart" class="output-chart"></div><table class="report"><thead><tr><th>姓名</th><th>岗位</th><th>日产出（条）</th><th>周产出（条）</th><th>月产出（条）</th></tr></thead><tbody>'+
  outputRows.map(row=>'<tr>'+row.map(x=>'<td>'+outputCell(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table><div class="report-meta"><small>'+outputNote+'</small></div>')+
  panel('personalReport','个人人效月报','<div class="report-meta"><p>工作安排保存后自动累计接单次数。验收按各批日期归月，每日拍摄条数汇入对应月份。</p>'+
@@ -1903,6 +1929,7 @@ function people(){
   const a=document.createElement('a');a.href=url;a.download='中台个人人效月报-'+(month||'全部月份')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  document.querySelector('#outputDay').onchange=e=>{if(e.target.validity.valid&&e.target.value)outputDay=e.target.value;render()};
+ main.querySelectorAll('[data-pick-output-day]').forEach(btn=>btn.onclick=()=>{outputDay=btn.dataset.pickOutputDay;render()});
  renderOutputChart(outputRows,outputRanges,estimateOctober,outputNote);
  bindManagement(outputMonth);
  const dailyFilter=document.querySelector('#dailyStaffFilter');
@@ -1972,6 +1999,13 @@ function people(){
   innovationShotTypes=innovationShotTypes.filter(name=>name!==button.dataset.removeInnovationShotType);
   saveManagedOptions();
   render();
+ });
+ main.querySelectorAll('[data-add-shot]').forEach(btn=>btn.onclick=()=>{
+  const input=btn.closest('label')?.querySelector('input[name="shotBatch"]');
+  if(!input||input.disabled)return;
+  input.value=String((Number(input.value)||0)+Number(btn.dataset.addShot));
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.focus();
  });
  main.querySelectorAll('[data-daily-task]').forEach(form=>form.onsubmit=event=>{
   event.preventDefault();
@@ -2339,7 +2373,7 @@ function managementView(period,outputRows,[from,to],daily){
  const goalGroups=groupMembership.map(([name,names],index)=>{
   const open=expandedGoalGroups.has(index);
   const toggle='<button type="button" data-goal-group="'+index+'" aria-controls="goal-members-'+index+'" aria-expanded="'+open+'">'+esc(name)+' · '+names.length+' 人</button>';
-  const summary=index<teamRows.length?goals(name,'组别',groupActuals[index]??'—',true,toggle):'<tr class="goal-group"><td>'+toggle+'</td><td colspan="5">创新组按脚本拆解、完整视频等交付项统计，不使用拍摄条数目标。</td></tr>';
+  const summary=index<teamRows.length?goals(name,'组别',groupActuals[index]??'—',true,toggle):'<tr class="goal-group"><td>'+toggle+'</td><td colspan="5">'+(name==='创新组'?'创新组按脚本拆解、完整视频等交付项统计，不使用拍摄条数目标。':'按成员个人产出统计，展开可查看或设定成员目标。')+'</td></tr>';
   const members=outputRows.filter(([person])=>names.includes(person)).map(([person,role,,,actual])=>goals(person,role,actual)).join('');
   return '<tbody>'+summary+'</tbody><tbody class="goal-members" id="goal-members-'+index+'"'+(open?'':' hidden')+'>'+members+'</tbody>';
  }).join('');
@@ -2400,7 +2434,14 @@ const preview=!isMonth&&attention.length?'<div class="team-attention"><strong>�
   attention.slice(0,3).map(attentionLine).join('')+
   '</ul>'+(attention.length>3?'<small>另有 '+(attention.length-3)+' 项</small> ':'')+'<button type="button" id="overviewSchedule">查看工作安排</button></div>':'';
 
- return '<section class="panel management"><div class="report-meta"><div class="bar chart-switch" role="group" aria-label="团队统计周期">'+teamPeriodLabels.map((text,i)=>'<button type="button" data-team-period="'+i+'" aria-pressed="'+(i===teamPeriod)+'">'+text+'</button>').join('')+'<span>'+esc(from===to?from:from+' 至 '+to)+'</span><label>查看日期<input id="teamOverviewDate" type="date" min="'+period+'-01" max="'+period+'-'+new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5)),0)).getUTCDate()+'" value="'+outputDay+'"></label><a href="#personalOutput" data-report-jump>查看个人产出明细</a></div></div>'+
+ const copyReportText=[
+  '【中台拍摄 · '+label+'总览（'+(from===to?from:from+' 至 '+to)+'）】',
+  '• 拍摄完成度：'+captured.length+' / '+periodTasks.length+' 项',
+  '• 拍摄组产出：'+(rangeActuals[0]===null?'暂无数据':count(rangeActuals[0])+' 条')+(shootingTotal?'（产品展示 '+shootTypeCounts['产品展示']+' / 内料 '+shootTypeCounts['内料展示']+' / 口播 '+shootTypeCounts['口播']+' / 其他 '+shootTypeCounts['其他']+'）':''),
+  '• 创新组交付：'+innovationFinished.length+' / '+innovationRange.length+' 项',
+  incompleteTasks.length?'• 未完成（'+incompleteTasks.length+' 项）：'+incompleteTasks.slice(0,5).map(t=>(t.product||t.title||'未命名')+'（'+(t.unfinishedReason||'未填原因')+'）').join('；'):'• 未完成：全部完成'
+ ].join('\n');
+ return '<section class="panel management"><div class="report-meta"><div class="bar chart-switch" role="group" aria-label="团队统计周期">'+teamPeriodLabels.map((text,i)=>'<button type="button" data-team-period="'+i+'" aria-pressed="'+(i===teamPeriod)+'">'+text+'</button>').join('')+'<span>'+esc(from===to?from:from+' 至 '+to)+'</span><label>查看日期<input id="teamOverviewDate" type="date" min="'+period+'-01" max="'+period+'-'+new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5)),0)).getUTCDate()+'" value="'+outputDay+'"></label><button type="button" id="copyTeamReport" data-report-text="'+esc(copyReportText)+'">📋 一键复制汇报</button><a href="#personalOutput" data-report-jump>查看个人产出明细</a></div></div>'+
  rings+preview+'<div class="team-rings-note"><small>'+label+'待补任务条数 '+missing.length+' 项 · 类型待确认 '+unknown.length+' 项。拍摄组按条数汇总，创新组按脚本拆解、完整视频等交付项汇总。</small></div>'+
  '<details id="monthlyGoals"><summary>月度目标与完成进度</summary><form id="manageGoals"><div class="chart-table-scroll"><table><thead><tr><th>组别／成员</th><th>口径</th><th>目标（条）</th><th>实际（条）</th><th>完成率</th><th>还差</th></tr></thead>'+
  goalGroups+'</table></div><p><small>组别默认按任务的摄影师归组，每个任务计一次。摄助担任主拍时，任务产出计入基础组。可补录组别实际总数，清空后恢复任务汇总。个人实际取个人月产出，协作任务可能归属多人。</small></p>'+
@@ -2421,6 +2462,12 @@ function bindManagement(period){
   card.scrollIntoView({block:'center',behavior:'smooth'});
   setTimeout(()=>card.querySelector('textarea[name="reason"]')?.focus({preventScroll:true}),250);
  });
+ const copyBtn=main.querySelector('#copyTeamReport');
+ if(copyBtn)copyBtn.onclick=async()=>{
+  const text=copyBtn.dataset.reportText||'';
+  try{await navigator.clipboard.writeText(text);copyBtn.textContent='✓ 已复制汇报';}catch{copyBtn.textContent='复制失败';}
+  setTimeout(()=>{if(copyBtn.isConnected)copyBtn.textContent='📋 一键复制汇报';},2000);
+ };
  const scheduleJump=main.querySelector('#overviewSchedule');
  if(scheduleJump)scheduleJump.onclick=()=>{
   day=teamPeriod===0?outputDay:'';
@@ -2600,7 +2647,7 @@ function outputBreakdown(name,entries){
  '<p><small>任务占比反映工作构成。现有记录未包含完整工时或产出偏低的直接原因。</small></p>';
 }
 // 当天人效看板：完成率为主(实际÷目标)+难度加权，含品类/未达标原因/组内等级排名
-function renderDayBoard(rows,entries){
+function renderDayBoard(rows,entries,ranges,estimateOctober,note){
  const chart=document.querySelector('#outputChart');
  const LEVEL_W={'简单':1,'中等':1.15,'难':1.3};
  const gradeColor={S:'#ffd76a',A:'#9be08a',B:'#8fc4f5',C:'#e8b96b',D:'#e08a8a'};
@@ -2655,7 +2702,7 @@ function renderDayBoard(rows,entries){
 }
 function renderOutputChart(rows,ranges,estimateOctober,note){
  const chart=document.querySelector('#outputChart');
- if(chartPeriod===3){renderDayBoard(rows,tasks.filter(t=>t.date===outputDay));return;}
+ if(chartPeriod===3){renderDayBoard(rows,tasks.filter(t=>t.date===outputDay),ranges,estimateOctober,note);return;}
  const periods=['日产出','周产出','月产出','当天看板'];
  const estimated=estimateOctober&&chartPeriod<2;
  const [from,to]=ranges[estimated?2:chartPeriod];
@@ -2753,8 +2800,10 @@ function dailyTaskReports(assignments){
   });
  });
  const sharedDataLists='<datalist id="bdProductOpts">'+[...sharedProducts].map(t=>'<option value="'+esc(t)+'">').join('')+'</datalist><datalist id="bdTypeOpts">'+[...sharedTypes].map(t=>'<option value="'+esc(t)+'">').join('')+'</datalist>';
- return '<div class="report-meta daily-task-reports"><h3>当天任务填报</h3><details class="daily-option-fold"><summary>⚙ 分类 / 类型设置 <small>新增或删除填报分类、交付类型、条数类型</small></summary><div class="daily-option-managers"><form id="dailyGroupEditor" class="daily-group-editor"><label>新增填报分类<input name="group" maxlength="30" placeholder="例如：后期剪辑"></label><button type="submit">添加分类</button>'+removable(removableGroups,'data-remove-daily-group','暂无可删除的自定义填报分类。')+'</form><form id="innovationDeliverableEditor" class="daily-group-editor"><label>新增创新交付类型<input name="deliverable" maxlength="30" placeholder="例如：AI分镜"></label><button type="submit">添加类型</button>'+removable(removableDeliverables,'data-remove-innovation-deliverable','暂无可删除的自定义创新交付类型。')+'</form><form id="innovationShotTypeEditor" class="daily-group-editor"><label>新增条数类型<input name="shotType" maxlength="30" placeholder="例如：广告成片"></label><button type="submit">添加</button>'+removable(removableShotTypes,'data-remove-innovation-shot-type','暂无可删除的自定义条数类型。')+'</form></div></details>'+ 
- sharedDataLists+'<p>每个任务由主拍填一次，同组成员查看同一份记录。累计拍摄量已包含当日拍摄量。</p>'+ 
+ const doneCount=assignments.filter(t=>{const g=classify(t);return g==='创新组'?(shootingComplete(t)||statuses.slice(3).includes(t.status)):(t.dailyShotCount!=null&&t.dailyShotCount!=='');}).length;
+ const pendingCount=Math.max(0,assignments.length-doneCount);
+ return '<div class="report-meta daily-task-reports"><div class="daily-head-row"><div><h3>当天任务填报</h3><div class="daily-progress-pills"><span>共 <b>'+assignments.length+'</b> 项</span><span class="is-done">已填 <b>'+doneCount+'</b> 项</span><span class="is-pending">待填 <b>'+pendingCount+'</b> 项</span></div></div><details class="daily-option-fold"><summary>⚙ 分类 / 类型设置</summary><div class="daily-option-managers"><form id="dailyGroupEditor" class="daily-group-editor"><label>新增填报分类<input name="group" maxlength="30" placeholder="例如：后期剪辑"></label><button type="submit">添加分类</button>'+removable(removableGroups,'data-remove-daily-group','暂无可删除的自定义填报分类。')+'</form><form id="innovationDeliverableEditor" class="daily-group-editor"><label>新增创新交付类型<input name="deliverable" maxlength="30" placeholder="例如：AI分镜"></label><button type="submit">添加类型</button>'+removable(removableDeliverables,'data-remove-innovation-deliverable','暂无可删除的自定义创新交付类型。')+'</form><form id="innovationShotTypeEditor" class="daily-group-editor"><label>新增条数类型<input name="shotType" maxlength="30" placeholder="例如：广告成片"></label><button type="submit">添加</button>'+removable(removableShotTypes,'data-remove-innovation-shot-type','暂无可删除的自定义条数类型。')+'</form></div></details></div>'+
+ sharedDataLists+'<p class="daily-role-tip">支持按整条任务统一填报，或按成员分别记录（可在上方切换查看全部／指定人员），保存后自动计入累计拍摄量。</p>'+
  (assignments.length?classified.map(([group,items])=>{
   const groupCls=group==='拍摄组'?'shooting':group==='创新组'?'innovation':'custom';
   const groupIcon=group==='创新组'?'✨':group==='拍摄组'?'📷':'📋';
@@ -2785,7 +2834,7 @@ function dailyTaskReports(assignments){
   const leadName=members(task.lead).join('、')||'待分配';
   const modelName=members(task.model).join('、')||'待分配';
   const statusText=task.status||'待拍摄';
-  const normalFields='<label>任务下发量（条）<input type="number" min="1" step="1" name="target" value="'+esc(task.target)+'"></label><label>累计拍摄量（条）<input type="number" min="0" step="1" name="cumulative" value="'+esc(task.actual)+'" placeholder="可直接修正累计量"></label><label>当日拍摄量（条）<input type="number" min="0" step="1" name="shotBatch" value="'+esc(task.dailyShotCount)+'" placeholder="填写当天拍摄总数（手动）"></label>';
+  const normalFields='<label>任务下发量（条）<input type="number" min="1" step="1" name="target" value="'+esc(task.target)+'"></label><label>累计拍摄量（条）<input type="number" min="0" step="1" name="cumulative" value="'+esc(task.actual)+'" placeholder="可直接修正累计量"></label><label>当日拍摄量（条）<input type="number" min="0" step="1" name="shotBatch" value="'+esc(task.dailyShotCount)+'" placeholder="填写当天拍摄总数"><div class="quick-shot-pills"><button type="button" data-add-shot="5">+5</button><button type="button" data-add-shot="10">+10</button><button type="button" data-add-shot="20">+20</button><button type="button" data-add-shot="50">+50</button></div></label>';
   // 当日拍摄明细区（仅普通组）：逐行登记各类型条数，合计仅作参考，当日拍摄量手动填
   const breakdownFields='<details class="daily-breakdown"><summary class="bd-summary"><span class="bd-caret">▸</span><strong>当日拍摄明细</strong><span class="bd-head-note">'+bdHeadNote+'</span><b data-bd-total>'+(bdSum>0?('明细共 '+bdSum+' 条'+(bdUrgentSum>0?'（含加急 '+bdUrgentSum+' 条）':'')+' · 正常 '+bdNet+' 条（参考）'):'')+'</b></summary><div class="bd-body"><div class="bd-rows">'+(bdList.length?bdList.map(breakdownRow).join(''):breakdownRow({}))+'</div><button type="button" class="bd-add">＋ 添加一种类型</button><p class="bd-tip">这里逐行登记当天拍了什么（品类·类型·条数），勾「加急」的临时素材会单独标注。<b>上面的「当日拍摄量」请手动填写</b>，这里只作参考核对。</p></div></details>';
   // 创新组：协作成员。必须是数组：无创新组成员时退回 lead 成员列表，再退回空数组（字符串会导致 .map 报错中断渲染）
@@ -2890,7 +2939,8 @@ function dailyTaskReports(assignments){
 function dailyOutput(monthStart,monthEnd){
  const assignments=tasks.filter(t=>t.date===outputDay);
  const people=staff.filter(p=>assignments.some(task=>participates(task,p.name)));
- return '<div class="report-meta"><label class="daily-date">填报日期<input id="outputDay" type="date" required min="'+monthStart+'" max="'+monthEnd+'" value="'+outputDay+'"></label> <label class="daily-date">显示人员<select id="dailyStaffFilter"><option value="all">全部人员</option><option value="assigned"'+(dailyAssignedOnly?' selected':'')+'>当天有任务</option></select></label><details id="dailyStaffNames" hidden><summary>选择当天有任务的人员</summary><div class="daily-name-options">'+people.map(p=>'<label><input type="checkbox" value="'+esc(p.name)+'"'+(dailySelectedNames.has(p.name)?' checked':'')+'>'+esc(p.name)+'</label>').join('')+'</div><small>可多选，未勾选时显示当天所有有任务的人员。</small></details></div>'+dailyTaskReports(assignments);
+ const curDay=today(), yestDay=plusDay(curDay,-1);
+ return '<div class="report-meta daily-toolbar"><label class="daily-date"><span>填报日期</span><input id="outputDay" type="date" required min="'+monthStart+'" max="'+monthEnd+'" value="'+outputDay+'"></label><div class="daily-quick-days"><button type="button" data-pick-output-day="'+curDay+'"'+(outputDay===curDay?' class="active"':'')+'>今天</button><button type="button" data-pick-output-day="'+yestDay+'"'+(outputDay===yestDay?' class="active"':'')+'>昨天</button></div><label class="daily-date"><span>显示人员</span><select id="dailyStaffFilter"><option value="all">全部人员</option><option value="assigned"'+(dailyAssignedOnly?' selected':'')+'>当天有任务</option></select></label><details id="dailyStaffNames" hidden><summary>选择当天有任务的人员</summary><div class="daily-name-options">'+people.map(p=>'<label><input type="checkbox" value="'+esc(p.name)+'"'+(dailySelectedNames.has(p.name)?' checked':'')+'>'+esc(p.name)+'</label>').join('')+'</div><small>可多选，未勾选时显示当天所有有任务的人员。</small></details></div>'+dailyTaskReports(assignments);
 }
 function groupOutput(){
  const groups=[['拍摄组',16771,defaultRoster['基础摄影']],['创新组',19,defaultRoster['创新组']]];
@@ -2911,10 +2961,27 @@ const adminService = 'https://studio-ops-1112.abuzzfancy1.chatgpt.site';
 let adminUnlocked = false;
 let adminPopup;
 function adminLoginView(){
- main.innerHTML='<h1>管理后台</h1><p>请验证管理员密码后继续。</p><button class="primary" id="adminUnlock">打开验证窗口</button><p id="adminLoginStatus" role="status"></p>';
- document.querySelector('#adminUnlock').onclick=()=>{
-  adminPopup=window.open(adminService+'/admin-unlock','studioAdminVerify','popup,width=520,height=630');
-  document.querySelector('#adminLoginStatus').textContent=adminPopup?'请在新窗口中完成验证。':'浏览器拦截了验证窗口，请允许弹窗后重试。';
+ main.innerHTML='<h1>管理后台</h1><p>请输入管理员码解锁后台设置与人员管理。</p><form id="adminUnlockForm" class="bar" style="flex-wrap:wrap;gap:10px;margin:16px 0"><input id="adminPageCode" type="password" placeholder="输入管理员码" autocomplete="current-password" style="min-width:220px"><button class="primary" type="submit">解锁管理后台</button><button type="button" id="adminOpenModal">权限与访客管理</button></form><p id="adminLoginStatus" role="status"></p>';
+ const form=document.querySelector('#adminUnlockForm');
+ const codeInput=document.querySelector('#adminPageCode');
+ const status=document.querySelector('#adminLoginStatus');
+ const modalBtn=document.querySelector('#adminOpenModal');
+ if(modalBtn)modalBtn.onclick=()=>document.querySelector('#admin-launcher')?.click();
+ try{const saved=localStorage.getItem('studio-admin-code-v1');if(saved)codeInput.value=saved;}catch{}
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const code=(codeInput.value||'').trim();
+  if(!code){status.textContent='请先输入管理员码。';codeInput.focus();return;}
+  status.textContent='正在验证管理员码…';
+  try{
+   const res=await fetch('https://zhoulong-studio-sync.pages.dev/access/admin/overview',{headers:{Authorization:'Bearer '+code}});
+   if(!res.ok)throw new Error('管理员码不正确');
+   try{localStorage.setItem('studio-admin-code-v1',code);}catch{}
+   adminUnlocked=true;
+   if(tab==='admin')render();
+  }catch(err){
+   status.textContent=err?.message||'验证失败，请检查管理员码或网络。';
+  }
  };
 }
 window.addEventListener('message',event=>{
@@ -3301,7 +3368,7 @@ document.addEventListener('focusout',()=>{
  if(!teamRefreshPending)return;
  setTimeout(()=>{if(!isEditingNow()){teamRefreshPending=false;renderPreserving()}},150);
 });
-</script><script src="access.js?v=access-13" defer></script><script src="team-sync.js?v=shared-settings-13" defer></script><script src="doubao-chat.js?v=ai-1" defer></script>
+</script><script src="access.js?v=access-17" defer></script><script src="team-sync.js?v=shared-settings-15" defer></script><script src="doubao-chat.js?v=ai-2" defer></script>
 <script>
 if('serviceWorker' in navigator && location.protocol==='https:'){
   window.addEventListener('load',function(){

@@ -195,3 +195,163 @@ a.tc-bench-jump:hover,a.bench-jump:hover{transform:translateY(-1px);box-shadow:0
   .tc-bench-row{grid-template-columns:1fr 1fr 40px 30px}
   .tc-bench-row .bench-name{grid-column:1/-1}
 }
+
+/* ==========================================================================
+   Task Center Dark Obsidian Override — 统一全站暗夜画廊视觉
+   ========================================================================== */
+body:has(.tasks-page) .tc-tabs {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.tasks-page .tc-tabs button {
+  background: rgba(25, 25, 35, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #b8b4ca !important;
+  border-radius: 999px;
+}
+
+.tasks-page .tc-tabs button[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(196, 181, 253, 0.24), rgba(232, 197, 142, 0.18)) !important;
+  color: #ffffff !important;
+  border-color: rgba(216, 200, 255, 0.42) !important;
+}
+
+.tasks-page .tc-bell,
+.tasks-page .tc-btn,
+.tasks-page .tc-fav,
+.tasks-page .tc-share {
+  background: rgba(28, 28, 38, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e6e3f2 !important;
+}
+
+.tasks-page .tc-btn:hover,
+.tasks-page .tc-bell:hover {
+  background: rgba(44, 42, 58, 0.95);
+  border-color: rgba(196, 181, 253, 0.4);
+}
+
+.tasks-page .tc-primary {
+  background: linear-gradient(135deg, #e2d6ff 0%, #f1d8b3 100%);
+  color: #13111c;
+  border: 0;
+}
+
+.tasks-page .tc-bell-list,
+.tasks-page .tc-table-wrap,
+.tasks-page .tc-empty,
+.tasks-page .tc-form,
+.tasks-page .tc-detail .panel,
+.tasks-page .tc-tpl-card,
+.tasks-page .tc-tag-panel,
+.tasks-page .tc-board-card {
+  background: rgba(19, 19, 27, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #f0eef7 !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+}
+
+.tasks-page .tc-board-col {
+  background: rgba(14, 14, 21, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.tasks-page .tc-board-head,
+.tasks-page .tc-board-card b,
+.tasks-page .tc-tpl-head b,
+.tasks-page .tc-sh-line b,
+.tasks-page .tc-sb-headline,
+.tasks-page .tc-og-title {
+  color: #f4f3f8;
+}
+
+.tasks-page .tc-board-card small,
+.tasks-page .tc-board-head span,
+.tasks-page .tc-muted,
+.tasks-page .tc-tpl-meta,
+.tasks-page .tc-tpl-desc,
+.tasks-page .tc-sh-line,
+.tasks-page .tc-sh-meta,
+.tasks-page .tc-history,
+.tasks-page .tc-field-hint,
+.tasks-page .tc-board-empty {
+  color: #a19eb2;
+}
+
+.tasks-page .tc-field-hint,
+.tasks-page .tc-feedback,
+.tasks-page .tc-script-head,
+.tasks-page .tc-editor-section {
+  background: rgba(26, 25, 36, 0.85);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.tasks-page .tc-table th {
+  background: rgba(30, 29, 42, 0.96);
+  color: #dcd8ec;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.tasks-page .tc-table td,
+.tasks-page .tc-comment,
+.tasks-page .tc-cfg-row,
+.tasks-page .tc-sh-meta,
+.tasks-page .tc-bell-item {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.tasks-page .tc-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tasks-page .tc-table td a,
+.tasks-page .tc-link,
+.tasks-page .tc-benchmark-link,
+.tasks-page .tc-origin {
+  color: #c4b5fd;
+}
+
+.tasks-page .tc-grid input,
+.tasks-page .tc-grid select,
+.tasks-page .tc-form textarea,
+.tasks-page .tc-sb-row input,
+.tasks-page .tc-tpl-textarea,
+.tasks-page .tc-inline,
+.tasks-page .tc-sh-meta select,
+.tasks-page .tc-sh-meta input,
+.tasks-page .tc-bench-row input,
+.tasks-page .tc-og-add input,
+.tasks-page .tc-tag-new-input {
+  background: rgba(12, 12, 18, 0.92);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #f4f3f8;
+}
+
+.tasks-page .tc-og-side,
+.tasks-page .tc-og-main {
+  background: rgba(18, 18, 26, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color-scheme: dark;
+}
+
+.tasks-page .tc-og-item {
+  background: rgba(26, 26, 36, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #f0eef7 !important;
+  color-scheme: dark;
+}
+
+.tasks-page .tc-og-item.active {
+  background: linear-gradient(135deg, rgba(196, 181, 253, 0.25), rgba(232, 197, 142, 0.18)) !important;
+  border-color: rgba(216, 200, 255, 0.45) !important;
+  color: #ffffff !important;
+}
+
+.tasks-page .tc-s-待处理 { background: rgba(245, 190, 65, 0.16); color: #fcd37d; }
+.tasks-page .tc-s-已排期 { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
+.tasks-page .tc-s-拍摄中 { background: rgba(167, 139, 250, 0.18); color: #d8c8ff; }
+.tasks-page .tc-s-待审核 { background: rgba(244, 114, 182, 0.16); color: #f9a8d4; }
+.tasks-page .tc-s-待交付 { background: rgba(45, 212, 191, 0.16); color: #7ee8d8; }
+.tasks-page .tc-s-已交付 { background: rgba(74, 222, 128, 0.16); color: #86efac; }
+.tasks-page .tc-s-未完成,
+.tasks-page .tc-s-已终止 { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
