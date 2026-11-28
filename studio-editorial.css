@@ -251,16 +251,17 @@ main .card b {
   -webkit-text-fill-color: transparent;
 }
 
-/* 首页 Hero 视觉框升级：让无限进步无缝融入背景，去掉黑色方框割裂感 */
-.studio-cover {
+/* 首页 Hero：整个首页与头部全部融入纯黑舞台，无任何卡片框线或色差 */
+body:has(.studio-cover),
+body:has(.studio-cover) header {
   background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 22px !important;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48) !important;
+  box-shadow: none !important;
 }
+.studio-cover,
 .studio-cover .cover-photo {
   background: transparent !important;
   border: 0 !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
 }
 .studio-cover .cover-photo img {
