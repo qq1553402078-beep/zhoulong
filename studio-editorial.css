@@ -730,10 +730,24 @@ main .report tbody tr:nth-child(even) {
 .rest-grid td.rest-col-tmr {
   box-shadow: inset 2px 0 0 rgba(167, 139, 250, 0.75), inset -2px 0 0 rgba(167, 139, 250, 0.75);
 }
-.rest-grid td[data-shift="上班"] { background: #1e4d38 !important; }
-.rest-grid td[data-shift="加班"] { background: #4f3a18 !important; }
-.rest-grid td[data-shift="休"] { background: #8f2238 !important; }
-.rest-grid td[data-shift="公休"] { background: #6b2957 !important; }
+.rest-grid td[data-shift="上班"] { background: #21573c !important; }
+.rest-grid td[data-shift="加班"] { background: #664918 !important; }
+.rest-grid td[data-shift="休"] { background: #a82840 !important; }
+.rest-grid td[data-shift="公休"] { background: #74275d !important; }
+.rest-grid td[data-shift] select {
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f3f2f8 !important;
+  font-weight: 600;
+}
+.rest-grid td[data-shift="上班"] select { color: #e2fbe4 !important; }
+.rest-grid td[data-shift="休"] select { color: #ffffff !important; font-weight: 800; }
+.rest-grid td[data-shift="加班"] select { color: #fef08a !important; }
+.rest-grid td[data-shift="公休"] select { color: #fae8ff !important; }
+.rest-grid td[data-shift] select option {
+  background: #181822;
+  color: #f3f2f8;
+}
 .rest-grid td.rest-col-today[data-shift="未安排"] { background: rgba(245, 190, 65, 0.12) !important; }
 .rest-grid td.rest-col-yest[data-shift="未安排"] { background: rgba(56, 189, 248, 0.08) !important; }
 .rest-grid td.rest-col-tmr[data-shift="未安排"] { background: rgba(167, 139, 250, 0.08) !important; }
