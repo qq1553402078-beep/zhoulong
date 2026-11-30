@@ -205,12 +205,12 @@
         if (baseline) {
           for (const index of Object.keys(baseline)) if (!Object.hasOwn(local, index)) merged[index] = null;
         }
-        const editing = hasUnsavedChanges || (document.querySelector('#main')?.contains(document.activeElement)
-          && document.activeElement.matches('input,select,textarea,[contenteditable]'));
-        if (editing) {
-          status.textContent = '正在编辑 · 保存后同步';
-          return;
-        }
+        // 编辑时也必须照常同步：以前这里会在编辑时直接 return，导致每个人填表时
+        // （焦点一直停在输入框）同步就中断——本机改动传不上去、别人的数据拉不下来，
+        // 于是每个人只能看到一部分人的数据。现在无论是否在编辑都完成整轮合并：
+        // 本机已保存的改动照常上报，云端数据照常拉取写入本机存储。
+        // 页面 DOM 的防打断由 index.html 的 studio-team-refresh 监听
+        // （isEditingNow/teamRefreshPending）负责，不会打断正在输入的内容。
         let latest = cloud;
         if (!sameRecords(merged, cloud.records)) {
           latest = await request('PUT', { revision: cloud.revision, records: merged });
