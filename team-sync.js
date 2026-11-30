@@ -219,6 +219,37 @@
           }
           return localVal;
         };
+        // 判定一份成员填报是否有实质内容（空模板不算）
+        const hasFill = r => !!r && typeof r === 'object' && (
+          (Array.isArray(r.deliverables) && r.deliverables.length > 0) ||
+          (r.counts && Object.keys(r.counts).length > 0) ||
+          !!String(r.note || '').trim() || !!String(r.reason || '').trim() ||
+          r.completion === 'complete' || r.completion === 'incomplete'
+        );
+        // 恢复保护：云端某人填报被抹成空模板、而本机还留着实填内容时，用本机补回。
+        // 这样任何一台设备本机还保留着填报（例如杨建勋自己），一同步就能恢复，
+        // 不会因为 baseline 恰好也是空而被合并循环跳过。只补空、绝不覆盖云端已有内容。
+        const restoreMemberReports = (cloudVal, localVal) => {
+          const cRep = cloudVal && cloudVal.memberReports;
+          const lRep = localVal && localVal.memberReports;
+          if (!cRep || typeof cRep !== 'object' || !lRep || typeof lRep !== 'object') return cloudVal;
+          let patched = null;
+          for (const name of Object.keys(lRep)) {
+            if (hasFill(lRep[name]) && !hasFill(cRep[name])) {
+              if (!patched) patched = { ...cRep };
+              patched[name] = lRep[name];
+            }
+          }
+          return patched ? { ...cloudVal, memberReports: patched } : cloudVal;
+        };
+        // 先对每条云端 task 做一次填报恢复（用本机仍在的内容补空），再走常规变更合并。
+        for (const index of Object.keys(merged)) {
+          let scope = '';
+          try { scope = JSON.parse(index)[0]; } catch {}
+          if (scope === 'tasks' && local[index]) {
+            merged[index] = restoreMemberReports(merged[index], local[index]);
+          }
+        }
         for (const [index, value] of Object.entries(local)) {
           let scope = '';
           try { scope = JSON.parse(index)[0]; } catch {}
