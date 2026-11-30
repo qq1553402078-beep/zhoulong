@@ -82,6 +82,34 @@
     }
   } catch {}
 
+  // 姓名更正：曹傲宇 → 曹敖瑜。名字既出现在字段值里，也作为 rest/daily/monthly 的数据 key。
+  // 一次性把本机各 scope、同步基线、历史快照里的旧名字全部改掉，避免旧设备同步时把旧名字推回云端。
+  const RENAME_FLAG = 'studio-name-rename-caoyuyu-v1';
+  const renameText = value => typeof value === 'string' ? value.split('曹傲宇').join('曹敖瑜') : value;
+  const renameDeep = value => {
+    if (typeof value === 'string') return renameText(value);
+    if (Array.isArray(value)) return value.map(renameDeep);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [key, item] of Object.entries(value)) out[renameText(key)] = renameDeep(item);
+      return out;
+    }
+    return value;
+  };
+  try {
+    if (!localStorage.getItem(RENAME_FLAG)) {
+      for (const key of Object.values(scopes)) {
+        const data = read(localStorage, key, null);
+        if (data != null) localStorage.setItem(key, JSON.stringify(renameDeep(data)));
+      }
+      const base = read(localStorage, cacheKey, null);
+      if (base != null) localStorage.setItem(cacheKey, JSON.stringify(renameDeep(base)));
+      const snaps = read(localStorage, SNAPSHOT_KEY, null);
+      if (snaps != null) localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(renameDeep(snaps)));
+      localStorage.setItem(RENAME_FLAG, '1');
+    }
+  } catch {}
+
   const sameRecords = (left, right) => Object.keys(left).length === Object.keys(right).length
     && Object.entries(left).every(([index, value]) => equal(value, right[index]));
 
