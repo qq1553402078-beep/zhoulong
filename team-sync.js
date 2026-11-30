@@ -202,13 +202,18 @@
         // 按字段合并任务：多人同时填同一条任务时，整条覆盖会把别人填的字段抹掉
         // （你填了当日条数、他填了状态，后同步的人用旧版本覆盖整条 → 字段丢失）。
         // 改为逐个字段比较：只有本机相对基线改过的字段才覆盖云端，别人填的字段保留。
-        const mergeFields = (cloudVal, localVal, baseVal) => {
+        // 递归字段级合并：只在"本机相对基线改过"的节点写入，其余一律保留云端值。
+        // 必须递归到嵌套层——memberReports 是按人名分组的对象，若只合并到 task 顶层，
+        // 别人填自己那份时会用本机整块 memberReports 覆盖云端，把其他人(如杨建勋)
+        // 已填的交付说明抹成空。递归后按 人名→字段 逐层比对，各人填报互不覆盖。
+        const mergeChanged = (cloudVal, localVal, baseVal) => {
           if (cloudVal && localVal && typeof cloudVal === 'object' && typeof localVal === 'object'
             && !Array.isArray(cloudVal) && !Array.isArray(localVal)) {
-            const base = baseVal && typeof baseVal === 'object' ? baseVal : {};
+            const base = baseVal && typeof baseVal === 'object' && !Array.isArray(baseVal) ? baseVal : {};
             const out = { ...cloudVal };
             for (const field of Object.keys(localVal)) {
-              if (!equal(localVal[field], base[field])) out[field] = localVal[field];
+              if (equal(localVal[field], base[field])) continue;
+              out[field] = mergeChanged(cloudVal[field], localVal[field], base[field]);
             }
             return out;
           }
@@ -220,7 +225,7 @@
           if (baseline ? !equal(value, baseline[index]) : !Object.hasOwn(merged, index)) {
             // tasks 用字段级合并；其余 scope（设置/排班等）保持整条覆盖
             merged[index] = (baseline && scope === 'tasks')
-              ? mergeFields(merged[index], value, baseline[index]) : value;
+              ? mergeChanged(merged[index], value, baseline[index]) : value;
           }
         }
         if (baseline) {
