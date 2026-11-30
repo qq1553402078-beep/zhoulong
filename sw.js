@@ -1,5 +1,5 @@
 /* 中台拍摄工作台 PWA Service Worker */
-const CACHE = 'zhoulong-pwa-v51';
+const CACHE = 'zhoulong-pwa-v52';
 const PRECACHE = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const PRECACHE = [
   './studio-theme.css?v=v3',
   './studio-editorial.css?v=v17',
   './access.js?v=access-17',
-  './team-sync.js?v=shared-settings-16',
+  './team-sync.js?v=field-merge-17',
   './doubao-chat.js?v=ai-1',
   './icon-192.png',
   './icon-512.png',
