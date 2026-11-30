@@ -199,8 +199,29 @@
         const local = capture();
         const baseline = read(localStorage, cacheKey, null);
         const merged = Object.assign(Object.create(null), cloud.records);
+        // 按字段合并任务：多人同时填同一条任务时，整条覆盖会把别人填的字段抹掉
+        // （你填了当日条数、他填了状态，后同步的人用旧版本覆盖整条 → 字段丢失）。
+        // 改为逐个字段比较：只有本机相对基线改过的字段才覆盖云端，别人填的字段保留。
+        const mergeFields = (cloudVal, localVal, baseVal) => {
+          if (cloudVal && localVal && typeof cloudVal === 'object' && typeof localVal === 'object'
+            && !Array.isArray(cloudVal) && !Array.isArray(localVal)) {
+            const base = baseVal && typeof baseVal === 'object' ? baseVal : {};
+            const out = { ...cloudVal };
+            for (const field of Object.keys(localVal)) {
+              if (!equal(localVal[field], base[field])) out[field] = localVal[field];
+            }
+            return out;
+          }
+          return localVal;
+        };
         for (const [index, value] of Object.entries(local)) {
-          if (baseline ? !equal(value, baseline[index]) : !Object.hasOwn(merged, index)) merged[index] = value;
+          let scope = '';
+          try { scope = JSON.parse(index)[0]; } catch {}
+          if (baseline ? !equal(value, baseline[index]) : !Object.hasOwn(merged, index)) {
+            // tasks 用字段级合并；其余 scope（设置/排班等）保持整条覆盖
+            merged[index] = (baseline && scope === 'tasks')
+              ? mergeFields(merged[index], value, baseline[index]) : value;
+          }
         }
         if (baseline) {
           for (const index of Object.keys(baseline)) if (!Object.hasOwn(local, index)) merged[index] = null;
