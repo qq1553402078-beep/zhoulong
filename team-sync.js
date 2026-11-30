@@ -11,6 +11,8 @@
   };
   const cacheKey = 'studio-team-sync-baseline-v1';
   const codeKey = 'studio-team-access-v1';
+  const SNAPSHOT_KEY = 'studio-team-snapshot-v1';   // 本机历史快照：数据被云端改写前自动留底
+  const SNAPSHOT_MAX = 5;                            // 保留最近 5 份，够回滚且远低于浏览器容量
   const read = (storage, key, fallback) => {
     try { return JSON.parse(storage.getItem(key)) ?? fallback; }
     catch { return fallback; }
@@ -83,6 +85,18 @@
   const sameRecords = (left, right) => Object.keys(left).length === Object.keys(right).length
     && Object.entries(left).every(([index, value]) => equal(value, right[index]));
 
+  // 本机历史快照：每次云端数据即将写回本机前，先把当前本机数据留一份底。
+  // 这样即使云端被错误覆盖，也有可回滚的版本。只保留最近几份且内容与上一份不同才存。
+  function saveSnapshot(records) {
+    try {
+      const list = read(localStorage, SNAPSHOT_KEY, []);
+      const arr = Array.isArray(list) ? list : [];
+      if (arr.length && sameRecords(arr[0].records, records)) return;
+      arr.unshift({ at: Date.now(), records });
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(arr.slice(0, SNAPSHOT_MAX)));
+    } catch {}
+  }
+
   function capture() {
     const records = Object.create(null);
     for (const [scope, key] of Object.entries(scopes)) {
@@ -137,6 +151,7 @@
   const control = document.createElement('button');
   control.type = 'button';
   control.textContent = '团队同步';
+  control.title = '点击=立即同步 · Shift+点击=换访问码 · Alt+点击=恢复历史版本（数据万一被覆盖时用）';
   document.querySelector('header nav').after(control);
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
@@ -277,6 +292,8 @@
         if (!sameRecords(current, local)) continue;
         const visible = Object.fromEntries(Object.entries(latest.records).filter(([, value]) => value !== null));
         if (!sameRecords(local, visible)) {
+          // 写回本机前先留底：万一下一轮发现数据被错误覆盖，可从这里回滚。
+          saveSnapshot(local);
           apply(visible);
           window.dispatchEvent(new Event('studio-team-refresh'));
         }
@@ -299,9 +316,52 @@
     }
   }
 
-  // 点按钮直接重试；不需要每次输码（换码用 Shift+点击，保留入口）
+  // 一键恢复本机历史快照：万一一轮同步把数据冲掉，可回滚到之前的版本。
+  // 恢复会写回本机，并以「当前云端」为基线重新同步，把这份数据补回云端；
+  // 字段级合并保证只补回自己那份、不覆盖别人后填的内容。
+  function restoreFromSnapshot() {
+    const list = read(localStorage, SNAPSHOT_KEY, []);
+    const arr = Array.isArray(list) ? list : [];
+    if (!arr.length) { alert('本机还没有历史快照可恢复。'); return; }
+    const menu = arr.map((s, i) => (i + 1) + '. ' + new Date(s.at).toLocaleString()).join('\n');
+    const pick = prompt('选择要恢复的历史版本（输入序号）：\n\n' + menu + '\n\n恢复后会把它重新同步给所有人。', '1');
+    if (pick == null) return;
+    const chosen = arr[Number(pick) - 1];
+    if (!chosen || !chosen.records) { alert('无效的序号。'); return; }
+    if (!confirm('确定恢复 ' + new Date(chosen.at).toLocaleString() + ' 的数据吗？\n当前数据会被这份版本替换，并同步给团队所有人。')) return;
+    apply(chosen.records);
+    window.dispatchEvent(new Event('studio-team-refresh'));
+    status.textContent = '恢复中…';
+    // 直接用「只补空、不覆盖」的恢复逻辑把快照内容并入当前云端，再写回基线，
+    // 绝不能走普通 sync 的 mergeChanged——那会把快照里的旧内容当成改动，
+    // 反而覆盖掉别人在恢复期间新填的内容（二次破坏）。
+    request('GET').then(cloud => {
+      if (!cloud) { sync(); return; }
+      const merged = Object.assign(Object.create(null), cloud.records);
+      for (const [index, value] of Object.entries(chosen.records)) {
+        let scope = '';
+        try { scope = JSON.parse(index)[0]; } catch {}
+        if (scope === 'tasks' && merged[index] && value) {
+          merged[index] = restoreMemberReports(merged[index], value);
+        } else if (!Object.hasOwn(merged, index)) {
+          merged[index] = value;
+        }
+      }
+      request('PUT', { revision: cloud.revision, records: merged }).then(latest => {
+        const visible = Object.fromEntries(Object.entries((latest || cloud).records).filter(([, v]) => v !== null));
+        apply(visible);
+        localStorage.setItem(cacheKey, JSON.stringify(visible));
+        window.dispatchEvent(new Event('studio-team-refresh'));
+        status.textContent = '已恢复';
+        sync();
+      }).catch(() => sync());
+    }).catch(() => sync());
+  }
+
+  // 点按钮直接同步；Shift+点击换码；Alt+点击恢复历史版本（均不影响日常操作）
   control.onclick = event => {
     if (syncing) return;
+    if (event.altKey) { restoreFromSnapshot(); return; }
     if (event.shiftKey) {
       const next = prompt('输入团队同步访问码', code || '');
       if (!next?.trim()) return;
