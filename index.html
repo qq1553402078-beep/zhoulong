@@ -1674,7 +1674,7 @@ function restView(message=''){
  });
  document.querySelector('#restPaste').onsubmit=e=>{
   e.preventDefault();
-  try{applyRestImport(parseDelimited(e.currentTarget.elements.rows.value))}catch(error){alert(error.message)}
+  try{restImportYearMonth='';applyRestImport(parseDelimited(e.currentTarget.elements.rows.value))}catch(error){alert(error.message)}
  };
  document.querySelector('#restFile').onchange=async e=>{
   const file=e.target.files[0];
@@ -1721,20 +1721,43 @@ function parseDelimited(text){
  }
  return rows;
 }
-function restDate(value){
+let restImportYearMonth='';
+function restMonthYear(rows,label){
+ const head=rows.slice(0,8).flat().map(v=>String(v??'')).join(' ');
+ let match=head.match(/(20\d{2})\s*[年\/\-.]\s*(\d{1,2})\s*月?/);
+ if(match)return match[1]+'-'+match[2].padStart(2,'0');
+ match=String(label||'').match(/(20\d{2})\s*[年\/\-.]\s*(\d{1,2})\s*月?/);
+ if(match)return match[1]+'-'+match[2].padStart(2,'0');
+ const year=head.match(/20\d{2}/)?.[0]||String(new Date().getFullYear());
+ match=String(label||'').match(/(\d{1,2})\s*月/);
+ if(match)return year+'-'+match[1].padStart(2,'0');
+ match=head.match(/(\d{1,2})\s*月/);
+ return match?year+'-'+match[1].padStart(2,'0'):'';
+}
+function restDate(value,yearMonth){
  const str=String(value??'').trim();
  if(/^\d{5}(?:\.0+)?$/.test(str))return new Date((Number(str)-25569)*86400000).toISOString().slice(0,10);
+ const valid=(y,m,d)=>{
+  const date=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const stamp=Date.parse(date+'T00:00:00Z');
+  return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===date?date:'';
+ };
  const match=str.match(/^(\d{4})[\/年.-](\d{1,2})[\/月.-](\d{1,2})(?:\D|$)/);
- if(!match)return '';
- const date=match[1]+'-'+match[2].padStart(2,'0')+'-'+match[3].padStart(2,'0');
- const stamp=Date.parse(date+'T00:00:00Z');
- return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===date?date:'';
+ if(match)return valid(match[1],match[2],match[3]);
+ const ctx=String(yearMonth||restImportYearMonth||'');
+ const ym=ctx.match(/^(\d{4})-(\d{1,2})$/);
+ if(!ym)return '';
+ let day=str.match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\D|$)/);
+ if(day)return valid(ym[1],day[1],day[2]);
+ day=str.match(/^(\d{1,2})\s*日(?:\D|$)/);
+ return day?valid(ym[1],ym[2],day[1]):'';
 }
 function applyRestImport(rows){
- const header=rows.findIndex(row=>row.some(v=>String(v).trim()==='姓名')&&row.some(restDate));
+ restImportYearMonth=restMonthYear(rows)||restImportYearMonth||month;
+ const header=rows.findIndex(row=>row.some(v=>String(v).trim()==='姓名')&&row.some(v=>restDate(v)));
  if(header<0)throw Error('没有找到「姓名」和日期表头，请检查导入范围。');
  const nameCol=rows[header].findIndex(v=>String(v).trim()==='姓名');
- const dates=rows[header].map(restDate);
+ const dates=rows[header].map(v=>restDate(v));
  const previous=readRest(), values=structuredClone(previous), known=new Set(restStaff.map(p=>p.name)), skipped=new Set(), importedDates=[];
  let changes=0;
  for(const row of rows.slice(header+1)){
@@ -1777,7 +1800,8 @@ async function readRestXls(buffer){
  const book=reader.read(buffer);
  for(const name of book.SheetNames){
   const rows=reader.utils.sheet_to_json(book.Sheets[name],{header:1});
-  if(rows.some(row=>row.some(cell=>String(cell).trim()==='姓名')&&row.some(restDate)))return rows;
+  restImportYearMonth=restMonthYear(rows,name);
+  if(rows.some(row=>row.some(cell=>String(cell).trim()==='姓名')&&row.some(v=>restDate(v))))return rows;
  }
  throw Error('没有找到含「姓名」和日期的排班工作表。');
 }
@@ -1819,7 +1843,8 @@ async function readRestXlsx(buffer){
    }
    return values;
   });
-  if(rows.some(row=>row.some(v=>String(v).trim()==='姓名')&&row.some(restDate)))return rows;
+  restImportYearMonth=restMonthYear(rows,path);
+  if(rows.some(row=>row.some(v=>String(v).trim()==='姓名')&&row.some(v=>restDate(v))))return rows;
  }
  throw Error('工作簿中没有找到含「姓名」和日期的排班表。');
 }
