@@ -2685,19 +2685,18 @@ function renderDayBoard(rows,entries,ranges,estimateOctober,note){
  const chart=document.querySelector('#outputChart');
  const gradeColor={S:'#ffd76a',A:'#9be08a',B:'#8fc4f5',C:'#e8b96b',D:'#e08a8a'};
  const people=new Map();
- const isLeadRole=role=>['基础摄影','拍摄组','创新组'].includes(role)||outputGroup(role)==='摄影师组';
  for(const [name,role] of rows.map(r=>[r[0],r[1]])){
-  if(!isLeadRole(role))continue;
   const w=weightedOutput(name,entries);
   if(!w.tasks&&!w.total)continue;
   const models=new Set();
   entries.forEach(t=>{if(members(t.lead).includes(name))members(t.model).forEach(m=>models.add(m));});
-  const label=name+(models.size?' · '+[...models].join('、'):'');
+  const isPhotographer=outputGroup(role)==='摄影师组';
+  const label=(isPhotographer&&models.size)?name+' · '+[...models].join('、'):name;
   const works=w.detail.slice(0,4).map(([kind,n])=>({label:kind,n}));
   const lv=w.total>0?(w.bucket['难']>w.total*0.5?'难':(w.bucket['中']>w.total*0.3?'中':'简')):'—';
   people.set(name,{name,role,label,equiv:w.total,shots:w.shots,works,lv,quality:w.quality});
  }
- const groups=['摄影师组','摄助/助理组','创新组','其他岗位'];
+ const groups=['摄影师组','摄助/助理组','模特组','创新组','其他岗位'];
  const board=new Map(groups.map(g=>[g,[]]));
  for(const p of people.values()){const g=outputGroup(p.role);if(board.has(g))board.get(g).push(p);}
  chart.innerHTML='<div class="chart-switch" role="group" aria-label="图表统计周期">'+['日产出','周产出','月产出','当天看板'].map((label,index)=>'<button type="button" data-chart-period="'+index+'" aria-pressed="'+(index===chartPeriod)+'">'+label+'</button>').join('')+'</div>'+
@@ -2719,7 +2718,7 @@ function renderDayBoard(rows,entries,ranges,estimateOctober,note){
     '</div>';
   }).join('')+'</div></section>';
  }).join('')+
- '<p class="chart-foot">折算分来自每天填报的拍摄条数与类型，不用额外填表；验收通过率用已有验收记录自动算，没有记录时不参与折算。创新组沿用原交付当量（整理表未覆盖）。</p>';
+ '<p class="chart-foot">折算分来自每天填报的拍摄条数与类型，不用额外填表；摄影师、模特、助理、修片都按各自参与的任务计入。验收通过率用已有验收记录自动算，没有记录时不参与折算。创新组沿用原交付当量（整理表未覆盖）。</p>';
  chart.querySelectorAll('[data-chart-period]').forEach(button=>button.onclick=()=>{
   chartPeriod=Number(button.dataset.chartPeriod);
   renderOutputChart(rows,ranges,estimateOctober,note);
