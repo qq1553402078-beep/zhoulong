@@ -3003,8 +3003,9 @@ function adminLoginView(){
   if(!code){status.textContent='请先输入管理员码。';codeInput.focus();return;}
   status.textContent='正在验证管理员码…';
   try{
-   const res=await fetch('https://zhoulong-studio-sync.pages.dev/access/admin/overview',{headers:{Authorization:'Bearer '+code}});
-   if(!res.ok)throw new Error('管理员码不正确');
+   const res=await fetch('https://zhoulong-studio-sync.pages.dev/admin/users',{headers:{Authorization:'Bearer '+code}});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok||data?.error)throw new Error('管理员码不正确');
    try{localStorage.setItem('studio-admin-code-v1',code);}catch{}
    adminUnlocked=true;
    if(tab==='admin')render();
