@@ -216,6 +216,8 @@ main:not(.home-page) h1 {
 .multi-options input[type=checkbox]:disabled { cursor:not-allowed; }
 .staff-no-results { display:block; padding:6px; }
 .staff-no-results[hidden] { display:none; }
+.add-product-opt { display:block; width:calc(100% - 12px); margin:4px 6px; padding:7px; border:1px dashed #8a6bb8; background:#2a1f3a; color:#d9c9ff; border-radius:6px; cursor:pointer; font-size:12px; }
+.add-product-opt:hover { background:#3a2b52; }
 .admin-roster { grid-column:1/-1; overflow:auto; }
 .admin-roster table input,.admin-roster table select { min-width:105px; }
 .admin-roster .roster-role { display:flex; gap:8px; }
@@ -870,6 +872,41 @@ function updateMultiSummary(input){
  value.textContent=selected.join('、')||picker.dataset.placeholder;
  value.dataset.empty=String(!selected.length);
 }
+// 在工作安排的品类选择器里直接新增品类：写入设置并触发团队同步，所有人都能看到
+function addProductOptionLocally(raw){
+ const clean=String(raw||'').trim().replace(/\s+/g,' ');
+ if(!clean)return null;
+ const list=Array.isArray(settings.products)?settings.products.slice():defaults.products.slice();
+ if(list.includes(clean))return null;
+ list.push(clean);
+ settings.products=list;
+ products=list;
+ try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{alert('本机保存失败，请重试。');return null}
+ // 当前页面的品类下拉即时出现新选项，不用重新渲染整页（避免丢掉正在填写的内容）
+ document.querySelectorAll('.multi-picker[data-field="product"] .multi-options').forEach(box=>{
+  if(Array.from(box.querySelectorAll('input[name="product"]')).some(i=>i.value===clean))return;
+  const sample=box.querySelector('input[name="product"]');
+  const label=document.createElement('label');
+  const input=document.createElement('input');
+  input.type='checkbox';input.name='product';input.value=clean;
+  if(sample)input.setAttribute('form',sample.getAttribute('form')||'');
+  input.setAttribute('onchange','updateMultiSummary(this)');
+  const span=document.createElement('span');span.textContent=clean;
+  label.appendChild(input);label.appendChild(span);box.appendChild(label);
+ });
+ document.querySelectorAll('#productList,#bdProductOpts').forEach(dl=>{
+  if(!Array.from(dl.options).some(o=>o.value===clean)){const o=document.createElement('option');o.value=clean;dl.appendChild(o)}
+ });
+ window.dispatchEvent(new Event('focus')); // 触发团队同步，把新品类推给所有人
+ return clean;
+}
+window.addProductFromPicker=function(btn){
+ const raw=prompt('新增品类\n\n输入新品类名称，保存后会自动同步给团队所有人。');
+ if(raw==null)return;
+ const clean=String(raw||'').trim();
+ if(!clean)return;
+ alert(addProductOptionLocally(clean)?'已新增品类「'+clean+'」，正在同步给团队，现在可以在列表里勾选。':'品类「'+clean+'」已经存在，未重复添加。');
+};
 function assignmentHint(name,date,id){
  if(!date)return '';
  const shift=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
@@ -1409,7 +1446,7 @@ function taskRow(t,index){
  const filter=isStaff?'<select class="staff-role-filter" aria-label="筛选'+label+'候选岗位" onchange="filterStaffOptions(this)"><option value="">全部岗位</option>'+
  options(filterRoles,'')+'</select>':'';
  const placeholder=isStaff?'未选择':'选择'+label;
- return '<details class="multi-picker" data-placeholder="'+esc(placeholder)+'" data-special-values="'+esc(specials.join('|'))+'"><summary aria-label="'+esc(label+'，可多选')+'"><span class="schedule-field-value" data-empty="'+!chosen.length+'">'+esc(chosen.join('、')||placeholder)+'</span></summary>'+filter+(isStaff?'<input type="search" class="staff-search" aria-label="搜索'+label+'姓名" placeholder="搜索姓名" oninput="filterStaffOptions(this)">':'')+'<div class="multi-options">'+ordered.map(name=>{
+ return '<details class="multi-picker" data-field="'+esc(k)+'" data-placeholder="'+esc(placeholder)+'" data-special-values="'+esc(specials.join('|'))+'"><summary aria-label="'+esc(label+'，可多选')+'"><span class="schedule-field-value" data-empty="'+!chosen.length+'">'+esc(chosen.join('、')||placeholder)+'</span></summary>'+filter+(isStaff?'<input type="search" class="staff-search" aria-label="搜索'+label+'姓名" placeholder="搜索姓名" oninput="filterStaffOptions(this)">':'')+'<div class="multi-options">'+ordered.map(name=>{
  const sp=specialSet.has(name);
  const showPairHint=(k==='model'); // 仅模特岗位显示搭配摄影师提示；摄影师/拍摄组/创新组/修片手模等都不显示
  const off=!sp&&isStaff&&resting(availability,t.date,name),retired=!sp&&isStaff&&!activeNames.includes(name),hint=(!sp&&isStaff&&showPairHint)?assignmentHint(name,t.date,t.id):'';
@@ -1422,7 +1459,7 @@ function taskRow(t,index){
  const disabled=(off&&!chosen.includes(name))||equipOff;
  const onChange=isBookableField?'onStaffPickerChange(this)':'updateMultiSummary(this)';
  return '<label'+(isStaff?' data-staff-role="'+esc(sp?'特殊':roleByName.get(name))+'"':'')+(isEquip&&equipUsed?' data-equip-used="1"':'')+(booking?' data-booked="1"':'')+'><input type="checkbox" '+(isStaff?'data-staff-picker ':'')+'form="'+formId+'" name="'+k+'" value="'+esc(name)+'" '+(chosen.includes(name)?'checked ':'')+(disabled?'disabled ':'')+(booking?' data-booked="'+esc(booking)+'"':'')+' onchange="'+onChange+'"><span>'+esc(name)+(retired?' · 离职':off?' · 休息':'')+(booking?'<small class="busy-hint booking-busy">⚠'+esc(booking)+'</small>':equipUsed?'<small class="busy-hint equip-busy">'+esc(equipUsed)+'</small>':hint?'<small class="busy-hint">'+esc(hint)+'</small>':'')+'</span></label>';
- }).join('')+'</div>'+(isStaff?'<small class="staff-no-results" hidden>没有匹配的姓名</small>':'')+'</details>';
+ }).join('')+(k==='product'?'<button type="button" class="add-product-opt" onclick="addProductFromPicker(this)">＋ 新增品类</button>':'')+'</div>'+(isStaff?'<small class="staff-no-results" hidden>没有匹配的姓名</small>':'')+'</details>';
  };
  const quantity='min="0" step="1" placeholder="—"';
  const overtime=t.due&&!t.delivery&&t.due<dateTime()?'<span class="tag late">逾期待交付</span>':'';
