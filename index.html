@@ -1645,7 +1645,13 @@ function restView(message=''){
  const nextMonthDays=isCurrentMonth?Array.from({length:7},(_,i)=>plusDay(todayStr,i+1)).filter(d=>d>=end):[];
  const allMonthDates=[...rawDates,...nextMonthDays];
  const priorityDates=isCurrentMonth?[yestStr,todayStr,tmrStr]:[];
- const dates=[...priorityDates,...allMonthDates.filter(d=>!priorityDates.includes(d))];
+ // 昨天/今天/明天置顶后，其余日期必须从「明天之后」继续按 7、8、9、10 顺序排；
+ // 本月较早的日期放到最后，避免 12-06 后面又跳回 12-01。
+ const restDates=allMonthDates.filter(d=>!priorityDates.includes(d));
+ const lastPriority=priorityDates[priorityDates.length-1]||'';
+ const afterPriority=lastPriority?restDates.filter(d=>d>lastPriority):restDates;
+ const beforePriority=lastPriority?restDates.filter(d=>d<lastPriority):[];
+ const dates=[...priorityDates,...afterPriority,...beforePriority];
  const quickCard=(d,tag,cls)=>{
   const list=visibleRestStaff();
   const off=list.filter(p=>isRestShift(values[d]?.[p.name])).map(p=>p.name);
@@ -1656,7 +1662,7 @@ function restView(message=''){
  const conflicts=tasks.filter(t=>t.date>=start&&t.date<end&&t.date>=plusDay(restDateFocus,-1)&&t.date<=plusDay(restDateFocus,7)&&[...roles,'handModel'].some(k=>members(t[k]).some(n=>resting(values,t.date,n))));
  main.innerHTML='<section class="simple-hero hero-art-bg"><div class="eyebrow">ROSTER / 出勤与调休</div><h1>'+esc(settings.restTitle)+'</h1><p>按日期查看和安排人员出勤。休息和公休均会限制当天任务排班。同岗同日两人或以上休息时需要确认。</p></section>'+quickStrip+restFilterBar()+
  '<div class="bar"><button id="prevRest">上个月</button><label>查看月份<input id="restViewMonth" type="month" value="'+period+'"></label><label>查看日期<input id="pickRest" type="date" value="'+restDateFocus+'"></label><button id="nextRest">下个月</button><button id="undoRest"'+(lastRestChange.length?'':' disabled')+'>撤销上一步</button><span class="spacer"></span><label>导入排班文件<input id="restFile" type="file" accept=".xls,.xlsx,.csv,.tsv"></label></div>'+
- '<p class="rest-scroll-hint">前 3 列固定按「昨天 → 今天 → 明天」排列，左右滑动可查看本月其余日期。</p>'+
+ '<p class="rest-scroll-hint">前 3 列按「昨天 → 今天 → 明天」置顶，后面从次日开始按日期顺序排列；本月较早的日期放在最后，左右滑动可查看。</p>'+
  '<div class="panel rest-scroll" tabindex="0" role="region" aria-label="可横向滑动的休息表" data-focus="'+restDateFocus+'"><table class="rest-grid"><thead><tr><th>姓名</th><th>岗位</th>'+dates.map(d=>{
   const isToday=d===todayStr, isYest=d===yestStr, isTmr=d===tmrStr, selected=d===restDateFocus;
   const colCls=[isToday?'rest-col-today':(isYest?'rest-col-yest':(isTmr?'rest-col-tmr':'')),selected?'rest-date-focus':''].filter(Boolean).join(' ');
