@@ -989,6 +989,79 @@ function replayScheduleChange(redo){
   document.querySelector('#scheduleSaved [role="status"]').textContent=redo?'已重做上次修改。':'已撤销上次修改。';
  }
 }
+/* ===== 填报草稿防丢：边填边存，页面重画后自动还原 =====
+   用户填的内容在“点保存”前只存在于页面里，任何一次 render（切日期/切分类/同步/刷新）
+   都会把页面重画回旧数据。这里把未保存内容实时存到 localStorage，重画后自动填回，
+   直到点“保存”成功才清除。草稿按日期分开存，切到别的日期不会串数据。 */
+var DRAFT_KEY_PREFIX='studio-report-draft-v1-';
+var DRAFT_MAX_AGE=1000*60*60*24*2; // 草稿最多保留 2 天
+function draftKey(day){return DRAFT_KEY_PREFIX+(day||outputDay||'')}
+function captureReportDraft(){
+ if(tab!=='people')return;
+ var forms=[].slice.call(main.querySelectorAll('form.daily-task-report'));
+ if(!forms.length)return;
+ var payload={at:Date.now(),day:outputDay,forms:[]};
+ forms.forEach(function(form){
+  var rec={id:form.getAttribute('data-daily-task')||'',fields:[],breakdown:[]};
+  [].slice.call(form.querySelectorAll('input,textarea,select')).forEach(function(el){
+   if(el.classList&&(el.classList.contains('bd-category')||el.classList.contains('bd-type')||el.classList.contains('bd-count')))return;
+   var name=el.getAttribute('name');if(!name)return;
+   var type=(el.type||el.tagName||'').toLowerCase();
+   if(type==='checkbox'||type==='radio')rec.fields.push({n:name,v:el.value,c:!!el.checked});
+   else rec.fields.push({n:name,v:el.value});
+  });
+  [].slice.call(form.querySelectorAll('.daily-breakdown .bd-row')).forEach(function(row){
+   rec.breakdown.push({
+    category:(row.querySelector('.bd-category')?.value)||'',
+    type:(row.querySelector('.bd-type')?.value)||'',
+    count:(row.querySelector('.bd-count')?.value??''),
+    urgent:!!row.querySelector('.bd-urgent input')?.checked
+   });
+  });
+  payload.forms.push(rec);
+ });
+ try{localStorage.setItem(draftKey(),JSON.stringify(payload))}catch(e){}
+}
+function clearReportDraft(day,id){
+ var d=day||outputDay,k=draftKey(d),payload=null;
+ try{payload=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}
+ if(!payload)return;
+ if(!id){localStorage.removeItem(k);return}
+ payload.forms=(payload.forms||[]).filter(function(f){return f.id!==id});
+ if(payload.forms.length)try{localStorage.setItem(k,JSON.stringify(payload))}catch(e){}
+ else localStorage.removeItem(k);
+}
+function restoreReportDraft(){
+ if(tab!=='people')return;
+ var payload=null;
+ try{payload=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(e){}
+ if(!payload||payload.day!==outputDay||Date.now()-(payload.at||0)>DRAFT_MAX_AGE)return;
+ (payload.forms||[]).forEach(function(rec){
+  var form=null;
+  [].slice.call(main.querySelectorAll('form.daily-task-report')).some(function(f){if((f.getAttribute('data-daily-task')||'')===rec.id){form=f;return true}return false});
+  if(!form)return;
+  (rec.fields||[]).forEach(function(f){
+   [].slice.call(form.querySelectorAll('[name]')).forEach(function(el){
+    if(el.getAttribute('name')!==f.n)return;
+    var type=(el.type||el.tagName||'').toLowerCase();
+    if(type==='checkbox'||type==='radio'){if(el.value===f.v)el.checked=!!f.c}
+    else if(el.value!==f.v)el.value=f.v;
+   });
+  });
+  if(rec.breakdown&&rec.breakdown.length){
+   var rows=form.querySelector('.daily-breakdown .bd-rows');
+   if(rows){
+    var first=rows.querySelector('.bd-row');
+    while(rows.querySelectorAll('.bd-row').length<rec.breakdown.length&&first)rows.appendChild(first.cloneNode(true));
+    [].slice.call(rows.querySelectorAll('.bd-row')).forEach(function(row,i){
+     var b=rec.breakdown[i];if(!b)return;
+     var c=row.querySelector('.bd-category'),t=row.querySelector('.bd-type'),n=row.querySelector('.bd-count'),u=row.querySelector('.bd-urgent input');
+     if(c)c.value=b.category||'';if(t)t.value=b.type||'';if(n)n.value=(b.count==null?'':b.count);if(u)u.checked=!!b.urgent;
+    });
+   }
+  }
+ });
+}
 function render(){
  main.dispatchEvent(new Event('studio-home-leave'));
  document.querySelector('#siteTitle').textContent=settings.title;
@@ -1022,6 +1095,8 @@ function render(){
  if(tab==='people') people();
  if(tab==='plan') plan();
  if(tab==='admin') adminUnlocked ? adminView() : adminLoginView();
+ // 页面重画后，若当天有未保存的填报草稿，自动填回去
+ if(tab==='people'){try{restoreReportDraft()}catch(e){}}
 }
 function myTodayCard(){
  let v=null;try{v=JSON.parse(localStorage.getItem('studio-viewer-v1')||'null')}catch{}
@@ -2262,6 +2337,7 @@ function people(){
   }
   if(save(tasks.map(task=>task.id===current.id?next:task))){
    reportDirty=false;
+   try{clearReportDraft(outputDay,current.id)}catch(e){} // 已保存，清掉这条任务的草稿
    delete editingGroup[current.id]; // 已保存到任务，清除临时预览覆盖
    render();
    const saved=[...main.querySelectorAll('[data-daily-task]')].find(item=>item.dataset.dailyTask===current.id);
@@ -2307,6 +2383,8 @@ function people(){
   if(st)st.textContent=ok?'✓ 已保存':'保存失败';
   if(ok){
    reportDirty=false;
+   // 只保存了这一个成员，其他人可能还有未存内容：重新捕获当前页面状态作草稿
+   try{captureReportDraft()}catch(e){}
    // 局部刷新该卡片的汇总表，不整页重渲染（保持展开状态和滚动位置）
    const card=this.closest('[data-daily-task-card]');
    const summary=card&&card.querySelector('.member-summary');
@@ -3381,8 +3459,9 @@ const linkDlvToShot=cb=>{
 };
 // 填报内容防丢：只要有未保存的编辑，团队同步就不重建 DOM，避免点空白把已填内容冲掉
 let reportDirty=false;
-document.addEventListener('input',e=>{if(e.target.closest?.('.daily-task-report, details.member-report'))reportDirty=true},true);
-document.addEventListener('change',e=>{if(e.target.closest?.('.daily-task-report, details.member-report'))reportDirty=true},true);
+// 填报区每次输入/变化都实时存草稿：页面被任何路径重画后都能还原，不再丢内容
+document.addEventListener('input',e=>{if(e.target.closest?.('.daily-task-report, details.member-report')){reportDirty=true;try{captureReportDraft()}catch(err){}}},true);
+document.addEventListener('change',e=>{if(e.target.closest?.('.daily-task-report, details.member-report')){reportDirty=true;try{captureReportDraft()}catch(err){}}},true);
 document.addEventListener('change',e=>{
  // 拍摄设备勾选变化：实时显示同日撞档提示
  const eq=e.target.closest?.('input[name="equipment"]');
