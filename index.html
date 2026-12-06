@@ -257,6 +257,16 @@ main:not(.home-page) h1 {
 
 .rest-page .rest-scroll { overflow-x:auto; }
 .rest-scroll-hint { margin:0 0 8px; }
+.rest-roster-manage > summary { cursor:pointer; font-weight:700; padding:10px 12px; }
+.rest-roster-manage > summary small { font-weight:400; color:var(--muted,#59685e); }
+.rest-roster-manage .bar { align-items:flex-end; }
+.rest-roster-manage input[type=text] { min-width:150px; }
+.rest-roster-manage .people-input { min-width:150px; }
+.rest-roster-manage .rr-list { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; }
+.rest-roster-manage .rr-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:16px; background:#ffffff12; font-size:12px; }
+.rest-roster-manage .rr-chip button { border:0; background:transparent; color:#e08a8a; cursor:pointer; font-size:12px; padding:0 2px; }
+.rest-roster-manage .rr-chip.is-off { opacity:.6; text-decoration:line-through; }
+.rest-roster-manage .rr-chip.is-off button { color:#7ee0b0; text-decoration:none; }
 .rest-page .rest-scroll .rest-grid { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; --rest-name-width:100px; }
 .rest-page .rest-scroll .rest-grid :is(th,td) { box-sizing:border-box; }
 .rest-page .rest-scroll .rest-grid :is(th,td):nth-child(-n+2) { position:sticky; z-index:1; background:var(--rest-group-bg,#292533); }
@@ -1597,6 +1607,28 @@ function restFilterBar(){
   '<button type="button"'+restFilterAttributes(role)+'>'+esc(role?restRoleLabel(role):'全部')+'</button>'
  ).join('')+'</div>';
 }
+// 休息表人员管理：加人 / 标记离职 / 恢复。改的是 settings 花名册，历史排班与填报数据保留不动。
+function persistRoster(next,message){
+ try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{return '保存失败，请检查浏览器存储空间。'}
+ settings=next;
+ applySettings();
+ window.dispatchEvent(new Event('focus')); // 立即触发团队同步
+ restView(message+'，正在同步给团队。');
+ return '';
+}
+function restRosterPanel(){
+ const allRoles=[...new Set([...Object.keys(defaultRoster),...Object.keys(roster),'部门负责人'])];
+ const active=restStaff.map(p=>p.name);
+ const inactive=(settings.inactiveStaff||[]).filter(n=>n);
+ const chip=(name,off)=>'<span class="rr-chip'+(off?' is-off':'')+'">'+esc(name)+' <button type="button" data-roster-'+(off?'restore':'leave')+'="'+esc(name)+'">'+(off?'恢复':'离职')+'</button></span>';
+ return '<details class="panel rest-roster-manage"><summary>👥 人员管理 <small>增加新人、标记离职或恢复。离职只从名单隐藏，历史排班和填报数据都保留。</small></summary>'+
+  '<form id="restAddStaff" class="bar"><label>姓名<input type="text" name="name" class="people-input" placeholder="填写姓名" required maxlength="20"></label>'+
+  '<label>岗位<select name="role">'+allRoles.map(r=>'<option value="'+esc(r)+'">'+esc(restRoleLabel(r))+'</option>').join('')+'</select></label>'+
+  '<button class="primary" type="submit">＋ 增加人员</button><span id="restRosterMsg" role="status"></span></form>'+
+  '<p><strong>在职（'+active.length+'）</strong></p><div class="rr-list">'+(active.length?active.map(n=>chip(n,false)).join(''):'<small>暂无在职人员</small>')+'</div>'+
+  '<p><strong>已离职（'+inactive.length+'）</strong></p><div class="rr-list">'+(inactive.length?inactive.map(n=>chip(n,true)).join(''):'<small>无</small>')+'</div>'+
+  '</details>';
+}
 let lastRestChange=[];
 function saveRestChange(previous,next,dates){
  const changes=[];
@@ -1675,6 +1707,7 @@ function restView(message=''){
   const colCls=[isToday?'rest-col-today':(isYest?'rest-col-yest':(isTmr?'rest-col-tmr':'')),selected?'rest-date-focus':''].filter(Boolean).join(' ');
   return '<td data-shift="'+esc(shift)+'"'+(colCls?' class="'+colCls+'"':'')+'><select aria-label="'+esc(p.name+' '+d)+'" data-rest-date="'+d+'" data-rest-name="'+esc(p.name)+'">'+['未安排','上班','加班','休','公休'].map(value=>'<option value="'+value+'" '+(value===shift?'selected':'')+'>'+(value==='休'?'休息':value)+'</option>').join('')+'</select></td>';
  }).join('')+'</tr>').join('')+'</tbody></table></div>'+
+ restRosterPanel()+
  '<p role="status">'+esc(message)+'</p>'+(conflicts.length?'<p>前一天至所选日后七天内已有 '+conflicts.length+' 条任务安排了休息人员，请到工作安排调整。'+conflicts.slice(0,5).map(t=>esc(t.date+' '+t.title)).join('、')+'</p>':'')+
  '<details class="panel ops-flow"><summary>从 WPS 或 Excel 复制粘贴</summary><p>复制包含「姓名」和日期表头的范围，粘贴后导入。「休」和「休息」记为休息，「加班」和「公休」按原班次导入，其他行政班次记为上班，空白跳过。</p><form id="restPaste"><textarea name="rows" required aria-label="粘贴排班表"></textarea><button class="primary">导入排班</button></form></details>'+restMonthlySummary(values);
  document.querySelectorAll('[data-rest-filter]').forEach(button=>button.onclick=()=>{
@@ -1701,6 +1734,35 @@ function restView(message=''){
   document.querySelector('#restMonthly')?.scrollIntoView?.({block:'start'});
  };
  document.querySelector('#undoRest').onclick=undoRestChange;
+ // 人员管理：加人 / 离职 / 恢复（改花名册，历史数据不动）
+ document.querySelector('#restAddStaff').onsubmit=e=>{
+  e.preventDefault();
+  const form=e.currentTarget, name=String(form.elements.name.value||'').trim(), role=form.elements.role.value;
+  const msg=document.querySelector('#restRosterMsg');
+  if(!name){msg.textContent='请填写姓名。';return}
+  const allNames=Object.values(settings.roster).flat();
+  const next={...settings,roster:Object.fromEntries(Object.entries(settings.roster).map(([r,names])=>[r,[...names]]))};
+  if(allNames.includes(name)&&!(next.inactiveStaff||[]).includes(name)){msg.textContent=name+' 已在名单中，请勿重复添加。';return}
+  // 已在花名册但处于离职状态：重新加入即恢复，并从原岗位移到新岗位
+  for(const r of Object.keys(next.roster))next.roster[r]=next.roster[r].filter(n=>n!==name);
+  next.roster[role]=[...(next.roster[role]||[]),name];
+  next.inactiveStaff=(next.inactiveStaff||[]).filter(n=>n!==name);
+  const err=persistRoster(next,'已增加 '+name+'（'+restRoleLabel(role)+'）');
+  if(err)msg.textContent=err;
+ };
+ document.querySelectorAll('[data-roster-leave]').forEach(button=>button.onclick=()=>{
+  const name=button.dataset.rosterLeave;
+  if(!confirm('确认将 '+name+' 标记为离职？\n\n离职后不再出现在休息表和排班名单里，过去已填的排班与填报数据会完整保留。'))return;
+  const next={...settings,inactiveStaff:[...new Set([...(settings.inactiveStaff||[]),name])]};
+  const err=persistRoster(next,'已标记 '+name+' 离职');
+  if(err)alert(err);
+ });
+ document.querySelectorAll('[data-roster-restore]').forEach(button=>button.onclick=()=>{
+  const name=button.dataset.rosterRestore;
+  const next={...settings,inactiveStaff:(settings.inactiveStaff||[]).filter(n=>n!==name)};
+  const err=persistRoster(next,'已恢复 '+name);
+  if(err)alert(err);
+ });
  document.querySelectorAll('[data-rest-date]').forEach(field=>field.onchange=()=>{
   const {restDate:date, restName:name}=field.dataset;
   const previous=readRest();
