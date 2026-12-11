@@ -297,9 +297,46 @@
           let scope = '';
           try { scope = JSON.parse(index)[0]; } catch {}
           if (baseline ? !equal(value, baseline[index]) : !Object.hasOwn(merged, index)) {
-            // tasks 用字段级合并；其余 scope（设置/排班等）保持整条覆盖
-            merged[index] = (baseline && scope === 'tasks')
-              ? mergeChanged(merged[index], value, baseline[index]) : value;
+            // tasks 与 settings 都按字段合并：
+            // - tasks：多人分别填同一条任务的不同字段时互不覆盖。
+            // - settings：任何人新增的品类/拍摄类型/选项/花名册，都必须累加给所有人，
+            //   不能被另一个人用还停留旧版的整体设置盖掉（这正是"我加了胭脂虫口红别人看不到"
+            //   和"离职的人又冒出来"的根因）。只把本机相对基线改过的字段写回，其余保留云端。
+            if (baseline && scope === 'tasks') {
+              merged[index] = mergeChanged(merged[index], value, baseline[index]);
+            } else if (scope === 'settings' && value && typeof value === 'object' && !Array.isArray(value)
+                       && merged[index] && typeof merged[index] === 'object') {
+              const base = baseline && baseline[index] && typeof baseline[index] === 'object' ? baseline[index] : {};
+              const cloud = merged[index];
+              // 管理后台刚做过全量重设（标记比云端新）→ 以本机为准；否则逐字段并集
+              const fullSave = Number(value.settingsFullSaveAt || 0) > Number(cloud.settingsFullSaveAt || 0);
+              if (fullSave) {
+                // 管理后台刚做过全量重设（可删品类/移除离职）：以本机这份为准
+                merged[index] = value;
+              } else {
+                const out = { ...cloud };
+                for (const field of Object.keys(value)) {
+                  if (equal(value[field], base[field])) continue; // 本机没改这个字段 → 保留云端
+                  // 列表类字段（品类/类型/选项）用并集合并，保证谁加的都在、又不覆盖别人
+                  if (Array.isArray(value[field]) && Array.isArray(cloud[field])) {
+                    out[field] = [...new Set([...cloud[field], ...value[field]])];
+                  } else if (field === 'roster' && value[field] && typeof value[field] === 'object'
+                             && cloud.roster && typeof cloud.roster === 'object') {
+                    // 花名册分组：只在云端缺这个岗位时才补，已有的岗位不动（避免把离职的人加回来）
+                    const o = { ...cloud.roster };
+                    for (const g of Object.keys(value.roster)) if (!Object.hasOwn(o, g)) o[g] = value.roster[g];
+                    out.roster = o;
+                  } else {
+                    out[field] = value[field];
+                  }
+                }
+                // 保留最新的全量保存标记，避免标记丢失后反复并集
+                out.settingsFullSaveAt = Math.max(Number(cloud.settingsFullSaveAt || 0), Number(base.settingsFullSaveAt || 0));
+                merged[index] = out;
+              }
+            } else {
+              merged[index] = value;
+            }
           }
         }
         if (baseline) {
