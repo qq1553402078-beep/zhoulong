@@ -1297,7 +1297,9 @@ function schedule(){
  const groupColgroup='<colgroup><col class="edit-date-col"><col class="edit-person-col" span="3"><col class="edit-content-col"><col class="edit-notes-col"></colgroup>';
  const groupThead='<thead><tr>'+[['日期'],['摄影师','lead'],['手模','handModel'],['模特','model'],['拍摄内容'],['运营要求']].map(([label,role])=>'<th scope="col"'+(role?' class="schedule-field schedule-field--'+role+'"':'')+(role==='model'?' title="以摄影师调动为准"':'')+'>'+label+'</th>').join('')+'</tr></thead>';
  const groupTable=(list,drafts,emptyText)=>'<div class="panel worksheet edit-grid"><table>'+groupColgroup+groupThead+'<tbody>'+
-  drafts.map(([index,draft])=>taskRow(draft,index)).join('')+(list.length?list.map(taskRow).join(''):drafts.length?'':'<tr><td colspan="6" class="empty">'+emptyText+'</td></tr>')+'</tbody></table></div>';
+  // 表单 id 必须全局唯一：用任务在 rows 里的原始位置做 index，否则两组都从 0 开始会导致
+  // task-row-0 重复，勾选框串进另一张表单（曾把杨建勋和重复的创新勾进陈丽娜那条任务）。
+  drafts.map(([index,draft])=>taskRow(draft,index)).join('')+(list.length?list.map(t=>taskRow(t,rows.indexOf(t))).join(''):drafts.length?'':'<tr><td colspan="6" class="empty">'+emptyText+'</td></tr>')+'</tbody></table></div>';
  const mobileGroup=(list,label,icon)=>list.length?'<div class="mobile-group"><h3>'+icon+' '+label+' · '+list.length+' 条</h3>'+list.map(mobileTask).join('')+'</div>':'';
  main.innerHTML='<div class="ops-contact"><strong>运营对接负责人　'+esc(settings.opsLead)+'</strong><span>'+esc(settings.opsSummary)+'</span></div><section class="schedule-hero hero-art-bg"><div><div class="eyebrow">PRODUCTION / 每日工作安排</div><h1>'+esc(settings.scheduleTitle)+'</h1><p>'+esc(settings.scheduleIntro)+'</p></div><time>'+esc(day||'全部日期')+'</time></section>'+
  '<details class="panel ops-flow"><summary>运营对接流程</summary><p><strong>下单与确认</strong>　'+esc(settings.orderFlow)+'</p><p><strong>拍摄与交付</strong>　'+esc(settings.deliveryFlow)+'</p><p><strong>反馈与复核</strong>　'+esc(settings.feedbackFlow)+'</p></details>'+
