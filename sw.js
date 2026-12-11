@@ -1,5 +1,5 @@
 /* 中台拍摄工作台 PWA Service Worker */
-const CACHE = 'zhoulong-pwa-v65';
+const CACHE = 'zhoulong-pwa-v66';
 const PRECACHE = [
   './',
   './index.html',
