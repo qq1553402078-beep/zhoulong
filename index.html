@@ -390,6 +390,7 @@ main:not(.home-page) h1 {
  .schedule-page .edit-grid td:not(.ops-requirement) { padding-inline:8px; }
  .schedule-page .edit-grid .ops-date input { padding-inline:4px; }
 }
+.quick-innovation-people{border:1px solid var(--line);border-radius:10px;padding:12px}.quick-innovation-people legend{font-weight:800;padding:0 6px}.quick-innovation-people #quickPeople{display:flex;flex-wrap:wrap;gap:10px 16px}.quick-innovation-people label{display:inline-flex;align-items:center;gap:5px;font-size:14px}.quick-innovation-people p{flex-basis:100%;margin:6px 0 0}.quick-innovation-people p label{font-size:12px;opacity:.85}
 </style><header><div class="site-brand"><span class="brand-symbol" aria-hidden="true">◈</span><strong id="siteTitle">中台拍摄工作台</strong></div><nav aria-label="工作区"><button data-tab="home">首页</button><button data-tab="tasks">任务中心</button><button data-tab="schedule">工作安排</button><button data-tab="rest">休息表</button><button data-tab="people">个人人效</button><button data-tab="plan">产能规划</button><button data-tab="admin">管理后台</button></nav></header>
 <a class="skip-link" href="#main">跳到主要内容</a><main id="main" tabindex="-1"></main><footer class="site-footer"><span>CENTRAL STUDIO</span><span>中台 · 拍摄与创作</span><a href="#main">回到顶部 ↑</a></footer>
 <script src="schedule-image.js"></script><script src="task-center.js?v=tc-5"></script><script>
@@ -419,15 +420,19 @@ const defaults={
  scheduleTitle:'拍摄排班',scheduleIntro:'按运营工单排班，拍摄内容和运营要求可直接在表内修改。',
  restTitle:'中台休息表',peopleTitle:'中台人效与产出看板',
  navHome:'首页',navTasks:'任务中心',navSchedule:'工作安排',navRest:'休息表',navPeople:'个人人效',navPlan:'产能规划',navAdmin:'管理后台',
- artwork:'',gallery:null,roster:defaultRoster,inactiveStaff:[],dailyGroups:[],innovationDeliverableOptions:[],innovationShotTypes:[],specialOptions:['无'],equipmentOptions:['14pro-1','14pro-2','15promax','索尼A7M4-1','索尼A7M4-2','索尼A7M4-3']
+ artwork:'',gallery:null,roster:defaultRoster,inactiveStaff:[],dailyGroups:[],innovationDeliverableOptions:[],innovationShotTypes:[],specialOptions:['无'],equipmentOptions:['14pro-1','14pro-2','15promax','索尼A7M4-1','索尼A7M4-2','索尼A7M4-3'],
+ quickInnovationNames:['杨建勋','勾应颖','刘意'],quickInnovationType:'创新',quickInnovationProduct:''
 };
 let settings={...defaults};
 try{settings={...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{}
 let roster,products,types,staff,roleNames,restStaff,activeNames;
  function applySettings(){
-  if(!Array.isArray(settings.specialOptions)){
-   settings.specialOptions=typeof settings.specialOptions==='string'?[...new Set(settings.specialOptions.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))]:['无'];
+ if(!Array.isArray(settings.specialOptions)){
+  settings.specialOptions=typeof settings.specialOptions==='string'?[...new Set(settings.specialOptions.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))]:['无'];
   }
+ if(!Array.isArray(settings.quickInnovationNames))settings.quickInnovationNames=[...defaults.quickInnovationNames];
+ if(!settings.quickInnovationType)settings.quickInnovationType='创新';
+ if(typeof settings.quickInnovationProduct!=='string')settings.quickInnovationProduct='';
   if(!Array.isArray(settings.equipmentOptions)||!settings.equipmentOptions.length){
    settings.equipmentOptions=[...defaults.equipmentOptions];
   }
@@ -813,7 +818,7 @@ function saveManagedOptions(){
  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch{}
  setTimeout(()=>window.dispatchEvent(new Event('focus')),50);
 }
-let tab='home', day=tasks.some(t=>t.date===today())?today():(tasks.map(t=>t.date).filter(Boolean).sort().at(-1)||today()), month=day.slice(0,7), person='';
+let tab='home', day=today(), month=day.slice(0,7), person='';
 let scheduleStatus='', scheduleQuery='';
 let savedTask=null;
 let captureMode=false;
@@ -1170,8 +1175,8 @@ function home(){
  document.querySelector('#openPeople').onclick=()=>navigateTab('people');
  document.querySelectorAll('[data-workspace]').forEach(button=>button.onclick=()=>{
   if(button.dataset.workspace==='schedule'){
-   // 今天没排班时不要停在空表（会让人误以为数据丢了），落到最近有任务的日期
-   day=tasks.some(t=>t.date===today())?today():(tasks.map(t=>t.date).filter(Boolean).sort().at(-1)||today());
+   // 工作安排始终显示当天：即使今天还没排班，也停在今天，方便直接补排
+   day=today();
   }
   navigateTab(button.dataset.workspace)
  });
@@ -1285,10 +1290,11 @@ function schedule(){
  main.innerHTML='<div class="ops-contact"><strong>运营对接负责人　'+esc(settings.opsLead)+'</strong><span>'+esc(settings.opsSummary)+'</span></div><section class="schedule-hero hero-art-bg"><div><div class="eyebrow">PRODUCTION / 每日工作安排</div><h1>'+esc(settings.scheduleTitle)+'</h1><p>'+esc(settings.scheduleIntro)+'</p></div><time>'+esc(day||'全部日期')+'</time></section>'+
  '<details class="panel ops-flow"><summary>运营对接流程</summary><p><strong>下单与确认</strong>　'+esc(settings.orderFlow)+'</p><p><strong>拍摄与交付</strong>　'+esc(settings.deliveryFlow)+'</p><p><strong>反馈与复核</strong>　'+esc(settings.feedbackFlow)+'</p></details>'+
  '<div class="cards">'+card('排班任务',daily.length)+card('待交付',daily.filter(t=>!['已交付','已验收'].includes(t.status)).length)+card('已验收条数',count(daily.reduce((total,t)=>total+sum(acceptanceRecords(t),'quantity'),0)))+card('逾期待交付',daily.filter(t=>!t.delivery&&t.due&&t.due<dateTime()).length)+'</div>'+
- weekRail(day)+staffingSummary(day)+'<section class="schedule-section"><h2>任务安排表</h2><div class="bar schedule-tools"><button id="addRow" class="primary">＋ 新增一行</button><button id="undoSchedule"'+(lastScheduleChange?'':' disabled')+'>撤销上次修改</button><button id="redoSchedule"'+(lastUndoneScheduleChange?'':' disabled')+'>重做</button><button id="importScheduleImage">导入排班截图</button><button id="captureSchedule">截图视图</button><button id="copySchedule">复制排班与链接</button><button id="mobileEdit" class="mobile-edit-toggle">'+(mobileEditing?'返回任务卡片':'切换编辑表格')+'</button><button id="prev" aria-label="前一天">‹</button><label>排班日期<input id="day" type="date" value="'+day+'"></label><button id="next" aria-label="后一天">›</button><button id="today">今天</button><button id="all">全部日期</button><button id="toggleTools" class="mobile-tools-toggle" aria-expanded="'+scheduleToolsOpen+'">筛选与备份 '+(scheduleToolsOpen?'−':'+')+'</button><div class="schedule-tools-extra '+(scheduleToolsOpen?'tools-open':'')+'"><form id="search" class="search"><label>查找任务<input name="query" type="search" placeholder="输入任务、品类或人名，按回车搜索" value="'+esc(scheduleQuery)+'"></label></form><label>任务状态<select id="statusFilter">'+options(['全部状态',...statuses],scheduleStatus||'全部状态')+'</select></label><span class="schedule-count">'+rows.length+' 条</span><button id="backup">导出备份</button><button id="restore">导入备份</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></section>'+
+ weekRail(day)+staffingSummary(day)+'<section class="schedule-section"><h2>任务安排表</h2><div class="bar schedule-tools"><button id="addRow" class="primary">＋ 新增一行</button><button id="quickInnovation" class="primary">⚡ 创新一键排班</button><button id="undoSchedule"'+(lastScheduleChange?'':' disabled')+'>撤销上次修改</button><button id="redoSchedule"'+(lastUndoneScheduleChange?'':' disabled')+'>重做</button><button id="importScheduleImage">导入排班截图</button><button id="captureSchedule">截图视图</button><button id="copySchedule">复制排班与链接</button><button id="mobileEdit" class="mobile-edit-toggle">'+(mobileEditing?'返回任务卡片':'切换编辑表格')+'</button><button id="prev" aria-label="前一天">‹</button><label>排班日期<input id="day" type="date" value="'+day+'"></label><button id="next" aria-label="后一天">›</button><button id="today">今天</button><button id="all">全部日期</button><button id="toggleTools" class="mobile-tools-toggle" aria-expanded="'+scheduleToolsOpen+'">筛选与备份 '+(scheduleToolsOpen?'−':'+')+'</button><div class="schedule-tools-extra '+(scheduleToolsOpen?'tools-open':'')+'"><form id="search" class="search"><label>查找任务<input name="query" type="search" placeholder="输入任务、品类或人名，按回车搜索" value="'+esc(scheduleQuery)+'"></label></form><label>任务状态<select id="statusFilter">'+options(['全部状态',...statuses],scheduleStatus||'全部状态')+'</select></label><span class="schedule-count">'+rows.length+' 条</span><button id="backup">导出备份</button><button id="restore">导入备份</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></section>'+
  '<div id="scheduleSaved"><span role="status">'+(savedTask?'已保存「'+esc(savedTask.title)+'」，安排日期 '+esc(savedTask.date)+'。 ':'')+'</span>'+(savedTask?'<button id="showSavedPeople">查看该月个人人效</button>':'')+'</div><div class="mobile-schedule">'+(rows.length?rows.map(mobileTask).join(''):'<p>当前日期没有匹配的安排。</p>')+'</div><div class="panel worksheet edit-grid"><table><colgroup><col class="edit-date-col"><col class="edit-person-col" span="3"><col class="edit-content-col"><col class="edit-notes-col"></colgroup><thead><tr>'+[['日期'],['摄影师','lead'],['手模','handModel'],['模特','model'],['拍摄内容'],['运营要求']].map(([label,role])=>'<th scope="col"'+(role?' class="schedule-field schedule-field--'+role+'"':'')+(role==='model'?' title="以摄影师调动为准"':'')+'>'+label+'</th>').join('')+'</tr></thead><tbody>'+
  [...draftRows].map(([index,draft])=>taskRow(draft,index)).join('')+(rows.length?rows.map(taskRow).join(''):draftRows.size?'':'<tr><td colspan="6" class="empty">当前没有任务。点「新增一行」直接填写。</td></tr>')+'</tbody></table></div><p><small>主表可直接编辑。展开「工单与交付」补录工单、拍摄条数和验收。</small></p><datalist id="productList">'+options(products)+'</datalist><datalist id="typeList">'+options(types)+'</datalist>';
  main.insertAdjacentHTML('beforeend','<dialog id="scheduleImageDialog" aria-labelledby="scheduleImageTitle" style="width:min(760px,92vw);max-height:85vh;overflow:auto"><form class="grid"><h2 id="scheduleImageTitle" class="wide">导入排班截图</h2><label class="wide">选择图片<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="wide">识别文字，可直接修正<textarea name="source" rows="5"></textarea></label><button type="button" name="preview">生成预览</button><p class="wide" role="status">截图在浏览器中识别。核对后再导入。</p><div id="imageDrafts" class="wide"></div><button type="submit" class="primary">导入勾选任务</button><button type="button" data-close>关闭</button></form></dialog>');
+ main.insertAdjacentHTML('beforeend','<dialog id="quickInnovationDialog" aria-labelledby="quickInnovationTitle" style="width:min(560px,92vw);max-height:85vh;overflow:auto"><form class="grid" id="quickInnovationForm"><h2 id="quickInnovationTitle" class="wide">⚡ 创新一键排班</h2><p class="wide">给下面勾选的人，在 <b>'+esc(draftDate)+'</b> 各排一条「创新」安排。当天已经排过这条的人会自动跳过，不会重复。</p><fieldset class="wide quick-innovation-people"><legend>选择人员（默认已勾好）</legend><div id="quickPeople"></div></fieldset><label>拍摄类型<input name="type" value="'+esc(settings.quickInnovationType||'创新')+'" list="typeList"></label><label>品类（可不填）<input name="product" value="'+esc(settings.quickInnovationProduct||'')+'" list="productList"></label><p id="quickInnovationResult" class="wide" role="status"></p><div class="bar wide"><button type="submit" class="primary">一键排入当天</button><button type="button" data-quick-close>取消</button></div></form></dialog>');
  bindScheduleImage({date:draftDate,roster:{...roleNames,lead:activeNames,model:activeNames},products,types,saveRows(rows){
   const pending=[];
   const seen=new Set(tasks.map(t=>JSON.stringify([t.date,t.lead||'',t.model||'',t.handModel||'',t.product||'',t.type||'',t.notes||''])));
@@ -1402,6 +1408,46 @@ function schedule(){
  document.querySelector('#undoSchedule').onclick=()=>replayScheduleChange(false);
  document.querySelector('#redoSchedule').onclick=()=>replayScheduleChange(true);
  document.querySelector('#addRow').onclick=()=>{rememberDraftRows();const index=--draftSequence;draftRows.set(index,newTask);mobileEditing=true;render();document.getElementById('task-row-'+index)?.closest('tr')?.scrollIntoView({block:'nearest'})};
+ // 创新一键排班：给常用的人批量排「创新」类型；已排过的人跳过，不覆盖、不重复
+ (function bindQuickInnovation(){
+  const dialog=document.querySelector('#quickInnovationDialog');
+  const form=document.querySelector('#quickInnovationForm');
+  const result=document.querySelector('#quickInnovationResult');
+  const preferred=[...new Set([...(settings.quickInnovationNames||[]),...(roster['创新组']||[])])].filter(name=>activeNames.includes(name));
+  const peopleBox=document.querySelector('#quickPeople');
+  const fillPeople=()=>{
+   // 默认勾选名单里的人；曹敖瑜这类偶尔要排的人也在创新组名单中，可临时点选
+   peopleBox.innerHTML=preferred.map(name=>'<label><input type="checkbox" name="quickPerson" value="'+esc(name)+'" checked> '+esc(name)+'</label>').join('')+
+    '<p><small>其他人可临时勾选：'+activeNames.filter(name=>!preferred.includes(name)).map(name=>'<label style="display:inline-block;margin-right:10px"><input type="checkbox" name="quickPerson" value="'+esc(name)+'"> '+esc(name)+'</label>').join('')+'</small></p>';
+  };
+  document.querySelector('#quickInnovation').onclick=()=>{fillPeople();result.textContent='';dialog.showModal()};
+  dialog.querySelector('[data-quick-close]').onclick=()=>dialog.close();
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const picked=[...form.querySelectorAll('input[name="quickPerson"]:checked')].map(input=>input.value);
+   if(!picked.length){result.textContent='请至少勾选一个人。';return}
+   const type=form.elements.type.value.trim()||'创新';
+   const product=form.elements.product.value.trim();
+   const target=draftDate;
+   // 已经在同一天排过「创新」任务的人，跳过，避免重复
+   const already=new Set(tasks.filter(t=>t.date===target&&members(t.type||'').some(x=>x.includes('创新'))).flatMap(t=>members(t.lead)));
+   const addable=picked.filter(name=>!already.has(name));
+   const skipped=picked.filter(name=>already.has(name));
+   if(!addable.length){result.textContent='勾选的人当天都已经排过创新安排，没有新增。';return}
+   const created=addable.map(name=>{
+    const title=[product,type].filter(Boolean).join(' · ');
+    return {id:newId(),date:target,assigned:target+'T09:00',due:plusDay(target,1)+'T18:00',title,product,type,lead:name,status:'待拍摄',priority:'常规',dailyGroup:'创新组',assignmentCount:1,acceptanceCount:1};
+   });
+   rememberDraftRows();
+   if(save([...tasks,...created])){
+    dialog.close();
+    savedTask=null;
+    render();
+    document.querySelector('#scheduleSaved [role="status"]').textContent='已给 '+addable.join('、')+' 排好 '+target+' 的创新安排'+(skipped.length?'；'+skipped.join('、')+' 当天已有，已跳过':'')+'。';
+    document.querySelector('#scheduleSaved')?.scrollIntoView?.({block:'start'});
+   }
+  };
+ })();
  document.querySelector('#toggleTools').onclick=()=>{scheduleToolsOpen=!scheduleToolsOpen;render()};
  document.querySelectorAll('[data-edit-task]').forEach(button=>button.onclick=()=>{mobileEditing=true;render();document.querySelector('[data-task-id="'+button.dataset.editTask+'"]')?.scrollIntoView?.({block:'start'})});
  document.querySelector('#mobileEdit').onclick=()=>{mobileEditing=!mobileEditing;render()};
@@ -3304,6 +3350,7 @@ function adminView(message=''){
  panel('组织架构与人员',field('leader','部门负责人')+field('specialty','专项分工','area')+
  field('mentors','带教关系（每行一组，例如 杨建勋：游苗、陈丽娜）','area'))+
  panel('品类与拍摄类型',field('products','品类选项（每行一项）','area',products.join('\n'))+field('types','拍摄类型选项（每行一项）','area',types.join('\n'))+field('shooting','首页拍摄类型介绍（每行填写 类型：说明）','area'))+
+ panel('创新一键排班',field('quickInnovationNames','默认勾选人员（每行一个姓名，保存后全员同步）','area',(settings.quickInnovationNames||defaults.quickInnovationNames).join('\n'))+field('quickInnovationType','默认拍摄类型','text',settings.quickInnovationType||'创新')+'<label>默认品类（可留空）<input name="quickInnovationProduct" value="'+esc(settings.quickInnovationProduct||'')+'"></label><p class="wide">工作安排页的「⚡ 创新一键排班」会按这份名单默认勾选，给每个人在当天排一条创新安排。已排过的人自动跳过，不会重复。改动后所有人都能看到。</p>')+
  panel('人员特殊选项',field('specialOptions','人员选择框里的特殊选项（每行一项，例如 无、不需要、待定）。排班时可与真人互斥选择，用于对某些任务标记「无需此类人员」。','area',(settings.specialOptions||[]).join('\n'))+'<p class="wide">增删后点「保存网站设置」生效。特殊选项会出现在摄影师、手模、模特、摄助、修片的下拉里，排在真人前面；勾选后会自动取消已选真人。</p>')+
  panel('拍摄设备',field('equipmentOptions','拍摄设备清单（每行一项，可改名、增删。例如 14pro-1、索尼A7M4-1）','area',(settings.equipmentOptions||defaults.equipmentOptions).join('\n'))+'<p class="wide">每一项会出现在排班表「拍摄内容」里的「拍摄设备」一栏，可多选。改名后已安排任务里的设备名会自动更新；同一天同一设备被重复安排会给出黄色撞档提示（仍可保存）。</p>')+
  panel('交付时效与运营对接',field('shiftIntro','调休与交付说明','area')+field('normalTitle','常规时效标题')+field('urgentTitle','加急时效标题')+field('normalText','常规交付说明','area')+field('urgentText','加急交付说明','area')+
@@ -3364,6 +3411,9 @@ function adminView(message=''){
   next.products=lines(fields.get('products'));
   next.types=lines(fields.get('types'));
   next.specialOptions=lines(fields.get('specialOptions'));
+  next.quickInnovationNames=lines(fields.get('quickInnovationNames'));
+  next.quickInnovationType=String(fields.get('quickInnovationType')||'').trim()||'创新';
+  next.quickInnovationProduct=String(fields.get('quickInnovationProduct')||'').trim();
   // 拍摄设备：读取新清单，并把已排班任务里被改名的设备迁移到新名（按最长公共前缀匹配）
   const newEquipment=lines(fields.get('equipmentOptions'));
   if(!newEquipment.length){status.textContent='拍摄设备清单至少要保留一项。';return}
