@@ -977,7 +977,10 @@ function save(next,recordUndo=true){
     lastUndoneScheduleChange=undefined;
    }
   }else localStorage.setItem(key,JSON.stringify(next));
-  tasks=next;return true;
+  tasks=next;
+  // 工作安排保存成功后清掉该日草稿，避免重绘时用旧草稿覆盖已保存/团队同步的新内容
+  try{if(tab==='schedule')clearScheduleDraft(day)}catch(e){}
+  return true;
  }catch{alert('无法保存到浏览器，请检查存储权限或空间。');return false}
 }
 function replayScheduleChange(redo){
@@ -1074,6 +1077,98 @@ function restoreReportDraft(){
   }
  });
 }
+/* ===== 工作安排草稿防丢：主表输入的备注/字段实时存本地，任何重画后自动还原（与人效填报同款机制）=====
+   之前工作安排没有草稿保护，切日期/切分类/团队同步/点空白触发的重画都会把没保存的内容冲掉。 */
+var SCHEDULE_DRAFT_PREFIX='studio-schedule-draft-v1-';
+function scheduleDraftKey(day){return SCHEDULE_DRAFT_PREFIX+(day||'all')}
+function captureScheduleDraft(){
+ if(tab!=='schedule'||captureMode)return;
+ var forms=[].slice.call(main.querySelectorAll('.worksheet [data-row-form]'));
+ if(!forms.length)return;
+ var payload={at:Date.now(),day:day,rows:[]};
+ forms.forEach(function(form){
+  var rec={key:form.getAttribute('data-row-form')||form.id||'',fields:[]};
+  // contenteditable 备注：直接读 .note-field 文本，避免依赖 blur 同步
+  var tr=form.closest('tr');
+  var noteField=tr?.querySelector('.note-field');
+  var notesValue=noteField?noteField.innerText:(form.querySelector('[name="notes"]')?.value||'');
+  rec.fields.push({n:'notes',v:notesValue});
+  // noteMarks 隐藏字段通过 form= 关联、DOM 上不在 form 内，需从关联控件读取
+  var marksInput=form.querySelector('[name="noteMarks"]')||(form.id?main.querySelector('[form="'+form.id+'"][name="noteMarks"]'):null)||(tr?.querySelector('[name="noteMarks"]'));
+  rec.fields.push({n:'noteMarks',v:marksInput?.value||'{}'});
+  // 所有 name 控件（含 form= 关联的隐藏字段、对标链接、普通文本/数字）
+  [].slice.call(form.querySelectorAll('input,textarea,select')).forEach(function(el){
+   var name=el.getAttribute('name');if(!name||name==='notes'||name==='noteMarks')return;
+   var type=(el.type||el.tagName||'').toLowerCase();
+   if(type==='checkbox'||type==='radio'){
+    if(el.checked)rec.fields.push({n:name,v:el.value,c:true});
+   }else if(type==='submit'||type==='button'){/* skip */}
+   else rec.fields.push({n:name,v:el.value});
+  });
+  // 关联到本表单但不在 form 元素内的控件（campo=formId），如多选项 checkbox、对标 input
+  var formId=form.id;
+  if(formId)[].slice.call(main.querySelectorAll('[form="'+formId+'"]')).forEach(function(el){
+   var name=el.getAttribute('name');if(!name||name==='notes'||name==='noteMarks')return;
+   if(el.closest('form'))return; // 上面已收集
+   var type=(el.type||el.tagName||'').toLowerCase();
+   if(type==='checkbox'||type==='radio'){if(el.checked)rec.fields.push({n:name,v:el.value,c:true})}
+   else if(type!=='submit'&&type!=='button')rec.fields.push({n:name,v:el.value});
+  });
+  // 对标链接：referenceUrl/referenceTitle
+  [].slice.call(tr?.querySelectorAll('input[name="referenceUrl"],input[name="referenceTitle"]')||[]).forEach(function(el){
+   rec.fields.push({n:el.getAttribute('name'),v:el.value});
+  });
+  payload.rows.push(rec);
+ });
+ try{localStorage.setItem(scheduleDraftKey(day),JSON.stringify(payload))}catch(e){}
+}
+function clearScheduleDraft(day,rowKey){
+ var k=scheduleDraftKey(day),payload=null;
+ try{payload=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}
+ if(!payload)return;
+ if(!rowKey){localStorage.removeItem(k);return}
+ payload.rows=(payload.rows||[]).filter(function(r){return r.key!==rowKey});
+ if(payload.rows.length)try{localStorage.setItem(k,JSON.stringify(payload))}catch(e){}
+ else localStorage.removeItem(k);
+}
+function restoreScheduleDraft(){
+ if(tab!=='schedule'||captureMode)return;
+ var payload=null;
+ try{payload=JSON.parse(localStorage.getItem(scheduleDraftKey(day))||'null')}catch(e){}
+ if(!payload||payload.day!==day||Date.now()-(payload.at||0)>DRAFT_MAX_AGE)return;
+ (payload.rows||[]).forEach(function(rec){
+  var form=null;
+  [].slice.call(main.querySelectorAll('.worksheet [data-row-form]')).some(function(f){
+   if((f.getAttribute('data-row-form')||f.id)===rec.key){form=f;return true}return false;
+  });
+  if(!form)return;
+  var tr=form.closest('tr');
+  (rec.fields||[]).forEach(function(f){
+   var els=[].slice.call(form.querySelectorAll('[name="'+f.n+'"]'));
+   if(!els.length&&form.id)els=[].slice.call(main.querySelectorAll('[form="'+form.id+'"][name="'+f.n+'"]'));
+   if(!els.length&&tr)els=[].slice.call(tr.querySelectorAll('[name="'+f.n+'"]'));
+   if(!els.length)return;
+   var first=els[0],type=(first.type||first.tagName||'').toLowerCase();
+   if(type==='checkbox'||type==='radio'){
+    els.forEach(function(el){if(el.value===f.v)el.checked=!!f.c});
+    // 只刷新显示文字，不调用 updateMultiSummary（它会对「无」等特殊值做互斥取消）
+    var picker=first.closest?.('.multi-picker');
+    if(picker){
+     var chosen=[].slice.call(picker.querySelectorAll('input:checked'),input=>input.value);
+     var sv=picker.querySelector('.schedule-field-value');
+     if(sv){sv.textContent=chosen.join('、')||picker.dataset.placeholder;sv.dataset.empty=String(!chosen.length)}
+    }
+   }else if(f.n==='notes'){
+    els.forEach(function(el){el.value=f.v});
+    var nf=tr?.querySelector('.note-field');
+    var marks={};try{marks=JSON.parse((rec.fields.find(x=>x.n==='noteMarks')||{}).v||'{}')||{}}catch(e){}
+    if(nf)nf.innerHTML=markedNotes(f.v,marks);
+   }else{
+    els.forEach(function(el){el.value=f.v});
+   }
+  });
+ });
+}
 function render(){
  main.dispatchEvent(new Event('studio-home-leave'));
  document.querySelector('#siteTitle').textContent=settings.title;
@@ -1107,8 +1202,9 @@ function render(){
  if(tab==='people') people();
  if(tab==='plan') plan();
  if(tab==='admin') adminUnlocked ? adminView() : adminLoginView();
- // 页面重画后，若当天有未保存的填报草稿，自动填回去
+ // 页面重画后，若当天有未保存的草稿，自动填回去
  if(tab==='people'){try{restoreReportDraft()}catch(e){}}
+ if(tab==='schedule'){try{restoreScheduleDraft()}catch(e){}}
 }
 function myTodayCard(){
  let v=null;try{v=JSON.parse(localStorage.getItem('studio-viewer-v1')||'null')}catch{}
@@ -3503,6 +3599,7 @@ function adminView(message=''){
 function navigateTab(next){
  tab=next;
  reportDirty=false;
+ scheduleDirty=false;
  render();
  if(typeof window!=='undefined'){
   window.history.pushState(null,'','#/'+next);
@@ -3552,9 +3649,13 @@ const linkDlvToShot=cb=>{
 };
 // 填报内容防丢：只要有未保存的编辑，团队同步就不重建 DOM，避免点空白把已填内容冲掉
 let reportDirty=false;
+let scheduleDirty=false; // 工作安排主表是否有未保存编辑
 // 填报区每次输入/变化都实时存草稿：页面被任何路径重画后都能还原，不再丢内容
 document.addEventListener('input',e=>{if(e.target.closest?.('.daily-task-report, details.member-report')){reportDirty=true;try{captureReportDraft()}catch(err){}}},true);
 document.addEventListener('change',e=>{if(e.target.closest?.('.daily-task-report, details.member-report')){reportDirty=true;try{captureReportDraft()}catch(err){}}},true);
+// 工作安排主表：边填边存草稿，并把 dirty 纳入同步重绘保护
+document.addEventListener('input',e=>{if(tab==='schedule'&&e.target.closest?.('.worksheet')){scheduleDirty=true;try{captureScheduleDraft()}catch(err){}}},true);
+document.addEventListener('change',e=>{if(tab==='schedule'&&e.target.closest?.('.worksheet')){scheduleDirty=true;try{captureScheduleDraft()}catch(err){}}},true);
 document.addEventListener('change',e=>{
  // 拍摄设备勾选变化：实时显示同日撞档提示
  const eq=e.target.closest?.('input[name="equipment"]');
@@ -3675,7 +3776,7 @@ function doTeamRefresh(){
  try{tasks=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
  try{settings={...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')};applySettings();refreshManagedOptions()}catch{}
  // 正在输入、或有未保存的填报内容时不重建 DOM，避免把已填内容冲掉；标记待刷新，保存后再补刷
- if(isEditingNow()||reportDirty){teamRefreshPending=true;return}
+ if(isEditingNow()||reportDirty||scheduleDirty){teamRefreshPending=true;return}
  renderPreserving();
 }
 window.addEventListener('studio-team-refresh',doTeamRefresh);
@@ -3684,7 +3785,7 @@ document.addEventListener('focusout',()=>{
  if(!teamRefreshPending)return;
  setTimeout(()=>{
   if(isEditingNow())return;
-  if(reportDirty)return; // 点日期弹窗外的空白会失焦，此时有未保存内容绝不重建 DOM
+  if(reportDirty||scheduleDirty)return; // 点日期弹窗外的空白会失焦，此时有未保存内容绝不重建 DOM
   teamRefreshPending=false;renderPreserving();
  },150);
 });
