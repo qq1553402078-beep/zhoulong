@@ -473,10 +473,15 @@ let roster,products,types,staff,roleNames,restStaff,activeNames;
   try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{}
  }
  ({roster,products,types}=settings);
- staff=Object.entries(roster).flatMap(([role,names])=>names.map(name=>({role,name})));
- roleNames={lead:[...roster['基础摄影'],...roster['创新组'],...roster['摄影助理']],assistant:[...roster['摄影助理'],...(roster['拍剪助理']||[])],model:roster['模特'],retouch:roster['修片']};
+ // 离职名单：从花名册各岗位中剔除，避免离职的人还出现在排班候选、当日人员核对里。
+ // roster 本身保留原值（历史任务/管理后台要用），这里做一份"在职版"给所有排班选择用。
+ const inactive=new Set((settings.inactiveStaff||[]).filter(Boolean));
+ const onDuty={};
+ for(const [role,names] of Object.entries(roster))onDuty[role]=(names||[]).filter(n=>!inactive.has(n));
+ staff=Object.entries(onDuty).flatMap(([role,names])=>names.map(name=>({role,name})));
+ roleNames={lead:[...onDuty['基础摄影'],...onDuty['创新组'],...onDuty['摄影助理']],assistant:[...onDuty['摄影助理'],...(onDuty['拍剪助理']||[])],model:onDuty['模特'],retouch:onDuty['修片']};
  if(!staff.some(p=>p.name===settings.leader))staff.push({name:settings.leader,role:'部门负责人'});
- const activeStaff=staff.filter(p=>!settings.inactiveStaff.includes(p.name));
+ const activeStaff=staff.filter(p=>!inactive.has(p.name));
  restStaff=activeStaff;
  activeNames=restStaff.map(p=>p.name);
 }
@@ -1163,7 +1168,13 @@ function home(){
 
  document.querySelector('#openSchedule').onclick=()=>navigateTab('schedule');
  document.querySelector('#openPeople').onclick=()=>navigateTab('people');
- document.querySelectorAll('[data-workspace]').forEach(button=>button.onclick=()=>{if(button.dataset.workspace==='schedule')day=today();navigateTab(button.dataset.workspace)});
+ document.querySelectorAll('[data-workspace]').forEach(button=>button.onclick=()=>{
+  if(button.dataset.workspace==='schedule'){
+   // 今天没排班时不要停在空表（会让人误以为数据丢了），落到最近有任务的日期
+   day=tasks.some(t=>t.date===today())?today():(tasks.map(t=>t.date).filter(Boolean).sort().at(-1)||today());
+  }
+  navigateTab(button.dataset.workspace)
+ });
  document.querySelectorAll('[data-service]').forEach(button=>button.onclick=()=>{scheduleQuery=button.dataset.service==='产品使用展示'?'产品使用':button.dataset.service;day='';scheduleStatus='';navigateTab('schedule')});
 }
 function getTeamPhotos(){return settings.gallery===null?defaultTeamPhotos():settings.gallery;}
@@ -3397,6 +3408,8 @@ function adminView(message=''){
    try{next.photo=(await compressSharedImage(photo)).src}
    catch(error){status.textContent=error.message||'图片处理失败，请重新选择。';return}
   }
+  // 管理后台是「全量重设」：加标记让同步以这份为准（允许删除品类/移除离职人员）
+  next.settingsFullSaveAt=Date.now();
   try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{status.textContent='保存失败，请检查浏览器存储空间。';return}
   settings=next;
   applySettings();
