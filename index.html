@@ -1154,7 +1154,7 @@ function restoreScheduleDraft(){
     // 只刷新显示文字，不调用 updateMultiSummary（它会对「无」等特殊值做互斥取消）
     var picker=first.closest?.('.multi-picker');
     if(picker){
-     var chosen=[].slice.call(picker.querySelectorAll('input:checked'),input=>input.value);
+     var chosen=Array.from(picker.querySelectorAll('input:checked'),function(input){return input.value});
      var sv=picker.querySelector('.schedule-field-value');
      if(sv){sv.textContent=chosen.join('、')||picker.dataset.placeholder;sv.dataset.empty=String(!chosen.length)}
     }
