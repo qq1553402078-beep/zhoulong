@@ -1406,7 +1406,7 @@ function schedule(){
  '<section class="schedule-group" data-group="innovation"><h2 class="group-heading innovation">✨ 创新组 <span>'+innovationRows.length+' 条</span><button type="button" class="group-add" data-add-group="innovation">＋ 新增一行</button></h2>'+groupTable(innovationRows,innovationDrafts,'创新组今天还没有任务。点「⚡ 创新一键排班」批量添加，或右上角「＋ 新增一行」。')+'</section>'+
  '<p><small>任务按牵头人自动分组：创新组成员的安排进「创新组」，其余进「拍摄组」。主表可直接编辑，展开「工单与交付」补录条数和验收。</small></p><datalist id="productList">'+options(products)+'</datalist><datalist id="typeList">'+options(types)+'</datalist>';
  main.insertAdjacentHTML('beforeend','<dialog id="scheduleImageDialog" aria-labelledby="scheduleImageTitle" style="width:min(760px,92vw);max-height:85vh;overflow:auto"><form class="grid"><h2 id="scheduleImageTitle" class="wide">导入排班截图</h2><label class="wide">选择图片<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="wide">识别文字，可直接修正<textarea name="source" rows="5"></textarea></label><button type="button" name="preview">生成预览</button><p class="wide" role="status">截图在浏览器中识别。核对后再导入。</p><div id="imageDrafts" class="wide"></div><button type="submit" class="primary">导入勾选任务</button><button type="button" data-close>关闭</button></form></dialog>');
- main.insertAdjacentHTML('beforeend','<dialog id="quickInnovationDialog" aria-labelledby="quickInnovationTitle" style="width:min(560px,92vw);max-height:85vh;overflow:auto"><form class="grid" id="quickInnovationForm"><h2 id="quickInnovationTitle" class="wide">⚡ 创新一键排班</h2><p class="wide">排到 <b id="quickDateLabel"></b>。手模特填「无」、品类「胭脂虫口红」、类型「创新」已帮你填好，选好人直接排即可；已排过的自动跳过。</p><div class="wide quick-date-switch"><button type="button" data-quick-date="today">今天 '+esc(today())+'</button><button type="button" data-quick-date="yesterday">昨天 '+esc(plusDay(today(),-1))+'</button></div><fieldset class="wide quick-innovation-people"><legend>选择人员（默认已勾好）</legend><div id="quickPeople"></div></fieldset><label>拍摄类型<input name="type" value="'+esc(settings.quickInnovationType||'创新')+'" list="typeList"></label><label>品类<input name="product" value="'+esc(settings.quickInnovationProduct||'胭脂虫口红')+'" list="productList"></label><p id="quickInnovationResult" class="wide" role="status"></p><div class="bar wide"><button type="submit" class="primary">一键排入</button><button type="button" data-quick-close>取消</button></div></form></dialog>');
+ main.insertAdjacentHTML('beforeend','<dialog id="quickInnovationDialog" aria-labelledby="quickInnovationTitle" style="width:min(560px,92vw);max-height:85vh;overflow:auto"><form class="grid" id="quickInnovationForm"><h2 id="quickInnovationTitle" class="wide">⚡ 创新一键排班</h2><p class="wide">排到 <b id="quickDateLabel"></b>。手模特填「无」、品类「胭脂虫口红」、类型「创新」已帮你填好，选好人直接排即可；已排过的自动跳过。</p><div class="wide quick-date-switch"><button type="button" data-quick-date="yesterday">昨天 '+esc(plusDay(today(),-1))+'</button><button type="button" data-quick-date="today">今天 '+esc(today())+'</button><button type="button" data-quick-date="tomorrow">明天 '+esc(plusDay(today(),1))+'</button><button type="button" data-quick-date="dayafter">后天 '+esc(plusDay(today(),2))+'</button></div><fieldset class="wide quick-innovation-people"><legend>选择人员（默认已勾好）</legend><div id="quickPeople"></div></fieldset><label>拍摄类型<input name="type" value="'+esc(settings.quickInnovationType||'创新')+'" list="typeList"></label><label>品类<input name="product" value="'+esc(settings.quickInnovationProduct||'胭脂虫口红')+'" list="productList"></label><p id="quickInnovationResult" class="wide" role="status"></p><div class="bar wide"><button type="submit" class="primary">一键排入</button><button type="button" data-quick-close>取消</button></div></form></dialog>');
  bindScheduleImage({date:draftDate,roster:{...roleNames,lead:activeNames,model:activeNames},products,types,saveRows(rows){
   const pending=[];
   const seen=new Set(tasks.map(t=>JSON.stringify([t.date,t.lead||'',t.model||'',t.handModel||'',t.product||'',t.type||'',t.notes||''])));
@@ -1537,16 +1537,19 @@ function schedule(){
   const preferred=[...new Set([...(settings.quickInnovationNames||[]),...(roster['创新组']||[])])].filter(name=>activeNames.includes(name));
   const peopleBox=document.querySelector('#quickPeople');
   let quickDate=today();
-  const setDate=value=>{quickDate=value;dateLabel.textContent=value+'（'+(value===today()?'今天':value===plusDay(today(),-1)?'昨天':'指定日期')+'）';
-   dialog.querySelectorAll('[data-quick-date]').forEach(b=>b.classList.toggle('selected',(b.dataset.quickDate==='yesterday'?plusDay(today(),-1):today())===value));};
+  // 四个快捷日期统一映射：相对今天算偏移，避免散落的三元判断
+  const quickDateValue=key=>key==='yesterday'?plusDay(today(),-1):key==='tomorrow'?plusDay(today(),1):key==='dayafter'?plusDay(today(),2):today();
+  const quickDateName=key=>key==='yesterday'?'昨天':key==='tomorrow'?'明天':key==='dayafter'?'后天':'今天';
+  const setDate=(value,key)=>{quickDate=value;const hit=dialog.querySelector('[data-quick-date="'+(key||'today')+'"]');dateLabel.textContent=value+'（'+(hit?quickDateName(hit.dataset.quickDate):'指定日期')+'）';
+   dialog.querySelectorAll('[data-quick-date]').forEach(b=>b.classList.toggle('selected',quickDateValue(b.dataset.quickDate)===value));};
   const fillPeople=()=>{
    peopleBox.innerHTML=preferred.map(name=>'<label><input type="checkbox" name="quickPerson" value="'+esc(name)+'" checked> '+esc(name)+'</label>').join('')+
     '<p><small>其他人可临时勾选：'+activeNames.filter(name=>!preferred.includes(name)).map(name=>'<label style="display:inline-block;margin-right:10px"><input type="checkbox" name="quickPerson" value="'+esc(name)+'"> '+esc(name)+'</label>').join('')+'</small></p>';
   };
-  const open=which=>{fillPeople();result.textContent='';setDate(which==='yesterday'?plusDay(today(),-1):today());dialog.showModal()};
+  const open=which=>{fillPeople();result.textContent='';setDate(quickDateValue(which),which);dialog.showModal()};
   document.querySelector('#quickInnovation').onclick=()=>open('today');
   document.querySelector('#quickInnovationYesterday').onclick=()=>open('yesterday');
-  dialog.querySelectorAll('[data-quick-date]').forEach(b=>b.onclick=()=>setDate(b.dataset.quickDate==='yesterday'?plusDay(today(),-1):today()));
+  dialog.querySelectorAll('[data-quick-date]').forEach(b=>b.onclick=()=>setDate(quickDateValue(b.dataset.quickDate),b.dataset.quickDate));
   dialog.querySelector('[data-quick-close]').onclick=()=>dialog.close();
   form.onsubmit=e=>{
    e.preventDefault();
