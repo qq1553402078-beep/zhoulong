@@ -1365,7 +1365,7 @@ function orgMap(){
   ['拍剪助理',roster['拍剪助理'].filter(name=>activeNames.includes(name)),'#b39ae0','#eee6ff',''],
   ['模特组',roster['模特'].filter(name=>activeNames.includes(name)),'#9dc2a2','#e7f4e6',''],
   ['修片',roster['修片'].filter(name=>activeNames.includes(name)),'#87bfbb','#e2f5f2','']
- ];
+ ].filter(([,names])=>names&&names.length); // 空分组（如当前无人的摄影助理/拍剪助理）不显示
  const leaves=names=>'<div class="org-leaves">'+names.map(name=>'<span>'+esc(name)+'</span>').join('')+'</div>';
  const palette=(line,wash)=>' style="--branch:'+line+';--wash:'+wash+'"';
  const mentor=(name,names,line,wash)=>'<div class="mentor-row"'+palette(line,wash)+'><div class="mentor-name">'+esc(name)+'带教</div>'+leaves(names)+'</div>';
