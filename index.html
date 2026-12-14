@@ -89,6 +89,10 @@ body:has(.people-page){background:#071326;color:#edf4ff}body:has(.people-page) h
 .equipment-row-label{font-size:11px;color:#b9a5e8;font-weight:700;white-space:nowrap}
 .equipment-row.has-conflict{border-color:#f0b42988;background:#f0b42912}
 .equipment-conflict-hint{flex-basis:100%;font-size:11px;line-height:1.4}
+/* 任务归属组切换（拍摄组/创新组） */
+.group-switch-row{display:flex;align-items:center;gap:6px;margin-top:5px;padding:4px 6px;border:1px solid #ffffff26;border-radius:8px;background:#ffffff08}
+.group-switch-label{font-size:11px;color:#b9a5e8;font-weight:700;white-space:nowrap}
+.group-switch-select{flex:1;min-width:0;font-size:12px}
 </style>
 <style id="darkroom-motion">
 .home-page .cover-text h1,.home-page .section-heading h2 { text-shadow:0 -1px #0009,0 1px 1px #eee2; }
@@ -1754,7 +1758,7 @@ function taskRow(t,index){
   ['首批验收日期',input('acceptDate','首批验收日期','date')]
  ];
  return '<tr data-task-id="'+esc(t.id)+'"'+(!t.id?' class="new-task"':savedTask?.id===t.id?' data-saved-row style="outline:2px solid #e0bd70;outline-offset:-2px"':'')+'><td class="ops-date" data-label="日期">'+input('date','排班日期','date','required')+'</td>'+
- '<td data-label="摄影师">'+staffSelect('lead','摄影师')+'</td><td data-label="手模">'+staffSelect('handModel','手模')+'</td><td data-label="模特">'+staffSelect('model','模特')+'</td>'+
+ '<td data-label="摄影师">'+staffSelect('lead','摄影师')+'<div class="group-switch-row"><span class="group-switch-label">组别</span><select aria-label="任务组别" form="'+formId+'" name="dailyGroup" class="group-switch-select" title="这条任务归拍摄组还是创新组，切换后保存即移动到对应组">'+options(['拍摄组','创新组'],isInnovationTask(t)?'创新组':'拍摄组')+'</select></div></td><td data-label="手模">'+staffSelect('handModel','手模')+'</td><td data-label="模特">'+staffSelect('model','模特')+'</td>'+
  '<td class="ops-content" data-label="品类 / 拍摄类型">'+staffSelect('product','品类',['',...new Set([...products,...(t.product?[t.product]:[])])])+staffSelect('type','拍摄类型',['',...new Set([...types,...(t.type?[t.type]:[])])])+'<div class="equipment-row" data-equipment-row title="拍摄设备（可多选，同日撞档会提示）"><span class="equipment-row-label">拍摄设备</span>'+staffSelect('equipment','拍摄设备',settings.equipmentOptions||[])+'<span class="equipment-conflict-hint" data-equipment-conflict></span></div>'+
  '<div class="difficulty-row"><span class="difficulty-label">难易程度</span><select aria-label="难易程度" form="'+formId+'" name="difficulty">'+options(['','简单','中等','难'],t.difficulty||'')+'</select></div></td>'+
  '<td class="ops-requirement" data-label="运营要求与对标链接">' +notesEditor(t,formId)+referenceEditor(t,formId)+referenceLinks(t,true,true)+
@@ -3792,7 +3796,7 @@ document.addEventListener('focusout',()=>{
   teamRefreshPending=false;renderPreserving();
  },150);
 });
-</script><script src="access.js?v=access-18" defer></script><script src="team-sync.js?v=dedupe-fix-22" defer></script><script src="doubao-chat.js?v=ai-2" defer></script>
+</script><script src="access.js?v=access-18" defer></script><script src="team-sync.js?v=dedupe-fix-23" defer></script><script src="doubao-chat.js?v=ai-2" defer></script>
 <script>
 if('serviceWorker' in navigator && location.protocol==='https:'){
   window.addEventListener('load',function(){
