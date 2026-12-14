@@ -67,6 +67,26 @@
       if (node && typeof node === 'object') node[it.path[it.path.length - 1]] = '';
     }
   };
+  // 最后一道防线：写入云端前，递归按「内容」给所有数组去重。
+  // 即使将来有新的数组字段被重复合并，也不会把膨胀数据发出去触发 413。
+  // 对象数组用 JSON.stringify 做键，基本类型直接用值，纯去重不丢任何唯一内容。
+  const dedupeDeep = value => {
+    if (Array.isArray(value)) {
+      const seen = new Set();
+      return value.map(v => dedupeDeep(v)).filter(item => {
+        const key = (item && typeof item === 'object') ? JSON.stringify(item) : item;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+    if (value && typeof value === 'object') {
+      const out = {};
+      Object.keys(value).forEach(k => { out[k] = dedupeDeep(value[k]); });
+      return out;
+    }
+    return value;
+  };
   // 恢复本机图片：收集所有 data:image 字段（含压缩后的 60KB 图），不只超大字段
   const collectImages = (value, path, out) => {
     if (isImage(value)) { out.push([path, value]); return; }
@@ -358,7 +378,11 @@
         // （isEditingNow/teamRefreshPending）负责，不会打断正在输入的内容。
         let latest = cloud;
         if (!sameRecords(merged, cloud.records)) {
-          latest = await request('PUT', { revision: cloud.revision, records: merged });
+          // 写入前最后防线：递归按内容去重，杜绝任何数组膨胀；再做体积预算兜底，
+          // 保证请求体永远不超服务端上限，从根本上消除「数据一大就 413 卡死」。
+          const outbound = dedupeDeep(merged);
+          fitBudget(outbound);
+          latest = await request('PUT', { revision: cloud.revision, records: outbound });
           if (!latest) continue;
         }
         const current = capture();
@@ -379,6 +403,7 @@
     } catch (error) {
       const reason = error.name === 'TimeoutError' || /timeout|abort/i.test(error.message || '') ? '连接超时'
         : error.message === '团队访问码无效' ? '访问码无效'
+        : /413/.test(error.message || '') ? '数据量临时过大，请刷新页面更新到最新版后自动重试'
         : /^云端暂不可用/.test(error.message || '') ? error.message
         : error.message === '云端繁忙，稍后重试' ? '云端繁忙'
         : '网络异常';
