@@ -133,6 +133,48 @@
   const sameRecords = (left, right) => Object.keys(left).length === Object.keys(right).length
     && Object.entries(left).every(([index, value]) => equal(value, right[index]));
 
+  // ===== 老任务归档 =====
+  // 同步服务有约 393KB 硬上限，任务会持续增长。把「45天前且已交付」的任务从同步副本里排除，
+  // 但完整保留在本机（工作安排按日期可翻到、导出备份仍包含），云端体积长期稳定、不再撑爆。
+  // 归档只移出同步、绝不删除本机数据；未交付/进行中的任务永远不会被归档。
+  const ARCHIVE_DAYS = 45;
+  const ARCHIVED_KEY = 'studio-ops-archived-ids-v1'; // 已归档任务 id 列表，避免本机把它当"新增"反复写回
+  const ARCHIVE_LOG_KEY = 'studio-ops-archive-log-v1'; // 归档清单（含日期/品类），供查看与导出
+  const isArchivedTask = task => {
+    if (!task || !task.id || task.status !== '已交付') return false;
+    const date = String(task.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - ARCHIVE_DAYS);
+    return date < cutoff.toISOString().slice(0, 10);
+  };
+  const readArchivedIds = () => {
+    const list = read(localStorage, ARCHIVED_KEY, []);
+    return new Set(Array.isArray(list) ? list : []);
+  };
+  // 扫描本机任务，把符合条件的新归档任务记入清单（不动主存储，数据一条不少）
+  function markArchived() {
+    try {
+      const tasks = read(localStorage, scopes.tasks, []);
+      if (!Array.isArray(tasks) || !tasks.length) return;
+      const ids = readArchivedIds();
+      const log = read(localStorage, ARCHIVE_LOG_KEY, []);
+      const logArr = Array.isArray(log) ? log : [];
+      const logged = new Set(logArr.map(x => x && x.id));
+      let changed = false;
+      for (const task of tasks) {
+        if (!isArchivedTask(task) || ids.has(task.id)) continue;
+        ids.add(task.id);
+        if (!logged.has(task.id)) logArr.push({ id: task.id, date: task.date, product: task.product || task.title || '', at: Date.now() });
+        changed = true;
+      }
+      if (changed) {
+        localStorage.setItem(ARCHIVED_KEY, JSON.stringify([...ids]));
+        localStorage.setItem(ARCHIVE_LOG_KEY, JSON.stringify(logArr));
+      }
+    } catch {}
+  }
+
   // 本机历史快照：每次云端数据即将写回本机前，先把当前本机数据留一份底。
   // 这样即使云端被错误覆盖，也有可回滚的版本。只保留最近几份且内容与上一份不同才存。
   function saveSnapshot(records) {
@@ -147,10 +189,12 @@
 
   function capture() {
     const records = Object.create(null);
+    const archived = readArchivedIds();
     for (const [scope, key] of Object.entries(scopes)) {
       const data = read(localStorage, key, (scope === 'tasks' || scope === 'requests') ? [] : {});
       if (scope === 'tasks' || scope === 'requests') {
-        for (const task of data) if (task?.id) records[JSON.stringify([scope, task.id])] = stripBigDeep(task);
+        // 已归档老任务不进入同步副本（本机完整保留），云端体积因此长期受控
+        for (const task of data) if (task?.id && !(scope === 'tasks' && archived.has(task.id))) records[JSON.stringify([scope, task.id])] = stripBigDeep(task);
       } else if (scope === 'rest' || scope === 'daily' || scope === 'monthly') {
         for (const [date, people] of Object.entries(data)) {
           for (const [name, value] of Object.entries(people ?? {})) {
@@ -190,6 +234,15 @@
         collectImages(localSettings, [], bigPairs);
         const merged = bigPairs.length ? restoreBig(data.settings, bigPairs) : data.settings;
         localStorage.setItem(key, JSON.stringify(merged));
+      } else if (scope === 'tasks') {
+        // 归档老任务不在云端，但必须保留在本机——按日期能在工作安排里翻到、导出备份仍包含。
+        // 云端写回时把本机已归档的任务并回来，一条不少；用 id 去重避免重复。
+        const localTasks = read(localStorage, key, []);
+        const archivedIds = readArchivedIds();
+        const cloudIds = new Set(data.tasks.map(t => t && t.id));
+        const keepArchived = Array.isArray(localTasks)
+          ? localTasks.filter(t => t && archivedIds.has(t.id) && !cloudIds.has(t.id)) : [];
+        localStorage.setItem(key, JSON.stringify([...data.tasks, ...keepArchived]));
       } else {
         localStorage.setItem(key, JSON.stringify(data[scope]));
       }
@@ -252,6 +305,7 @@
 
   async function sync() {
     if (!code || syncing || document.hidden) return;
+    markArchived(); // 每轮同步先扫描并登记符合归档条件的老任务（只登记，不删本机数据）
     syncing = true;
     try {
       for (let attempt = 0; attempt < 6; attempt++) {
