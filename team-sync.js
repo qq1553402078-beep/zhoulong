@@ -317,9 +317,17 @@
                 const out = { ...cloud };
                 for (const field of Object.keys(value)) {
                   if (equal(value[field], base[field])) continue; // 本机没改这个字段 → 保留云端
-                  // 列表类字段（品类/类型/选项）用并集合并，保证谁加的都在、又不覆盖别人
+                  // 列表类字段（品类/类型/选项/相册）用并集合并，保证谁加的都在、又不覆盖别人。
+                  // 必须按「内容」去重：gallery 是对象数组 [{src,caption}]，Set 对对象按引用去重无效，
+                  // 每次同步都会把两边数组拼接导致指数膨胀（曾把 45 条相册滚成 3276 条、撑爆 413）。
                   if (Array.isArray(value[field]) && Array.isArray(cloud[field])) {
-                    out[field] = [...new Set([...cloud[field], ...value[field]])];
+                    const seen = new Set();
+                    out[field] = [...cloud[field], ...value[field]].filter(item => {
+                      const key = typeof item === 'object' && item !== null ? JSON.stringify(item) : item;
+                      if (seen.has(key)) return false;
+                      seen.add(key);
+                      return true;
+                    });
                   } else if (field === 'roster' && value[field] && typeof value[field] === 'object'
                              && cloud.roster && typeof cloud.roster === 'object') {
                     // 花名册分组：只在云端缺这个岗位时才补，已有的岗位不动（避免把离职的人加回来）
