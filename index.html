@@ -427,7 +427,7 @@ const defaults={
  restTitle:'中台休息表',peopleTitle:'中台人效与产出看板',
  navHome:'首页',navTasks:'任务中心',navSchedule:'工作安排',navRest:'休息表',navPeople:'个人人效',navPlan:'产能规划',navAdmin:'管理后台',
  artwork:'',gallery:null,roster:defaultRoster,inactiveStaff:[],dailyGroups:[],innovationDeliverableOptions:[],innovationShotTypes:[],specialOptions:['无'],equipmentOptions:['14pro-1','14pro-2','15promax','索尼A7M4-1','索尼A7M4-2','索尼A7M4-3'],
- quickInnovationNames:['杨建勋','勾应颖','刘意'],quickInnovationType:'创新',quickInnovationProduct:'胭脂虫口红'
+ quickInnovationNames:['杨建勋','勾应颖','刘意','曹敖瑜'],quickInnovationType:'创新',quickInnovationProduct:'胭脂虫口红'
 };
 let settings={...defaults};
 try{settings={...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{}
@@ -1538,7 +1538,9 @@ function schedule(){
   const form=document.querySelector('#quickInnovationForm');
   const result=document.querySelector('#quickInnovationResult');
   const dateLabel=document.querySelector('#quickDateLabel');
-  const preferred=[...new Set([...(settings.quickInnovationNames||[]),...(roster['创新组']||[])])].filter(name=>activeNames.includes(name));
+  // 默认名单完全按管理后台配置的「默认勾选人员」走，不再自动并进创新组其他人
+  // （否则张智这类跨组的人会被莫名默认勾选）。离职/不活跃的人自动过滤掉。
+  const preferred=[...new Set(settings.quickInnovationNames||[])].filter(name=>activeNames.includes(name));
   const peopleBox=document.querySelector('#quickPeople');
   let quickDate=today();
   // 四个快捷日期统一映射：相对今天算偏移，避免散落的三元判断
